@@ -627,6 +627,13 @@ local function default_less_than(first, second)
     return first < second
 end
 
+--- Append the unmerged tail of a sorted list in its original order.
+local function append_remaining(result, list, first_index)
+    for index = first_index, #list do
+        table.insert(result, list[index])
+    end
+end
+
 --- Merge sorted lists using their ordering or a supplied comparison function.
 --- Both lists must use the same strict ordering. Equivalent values from a2 come first.
 function this.join_two_sorted_lists(a1, a2, less_than)
@@ -650,17 +657,9 @@ function this.join_two_sorted_lists(a1, a2, less_than)
         end
     end
 
-    -- Add remaining elements from a1, if any
-    while idx1 <= #a1 do
-        table.insert(result, a1[idx1])
-        idx1 = idx1 + 1
-    end
-
-    -- Add remaining elements from a2, if any
-    while idx2 <= #a2 do
-        table.insert(result, a2[idx2])
-        idx2 = idx2 + 1
-    end
+    -- Add remaining elements from whichever list still has any.
+    append_remaining(result, a1, idx1)
+    append_remaining(result, a2, idx2)
 
     return result
 end
