@@ -69,10 +69,12 @@ local function make_current(kwargs)
     return Subtitle:now(kwargs)
 end
 
---- Read a visible subtitle. Set delay = true to request audio-relative timestamps.
+--- Read the visible primary subtitle with raw timestamps by default.
+--- Set delay = true to request audio-relative timestamps.
 --- Return nil when the selected track has no valid subtitle timings.
 --- Options: is_secondary (track selector), mp_api (default: mp), delay (default: false).
 function Subtitle:now(kwargs)
+    kwargs = kwargs or {}
     local mp_api = kwargs.mp_api or mp
     local prefix = make_prefix(kwargs.is_secondary)
     local this = self:new {
