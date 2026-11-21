@@ -161,9 +161,14 @@ local function make_subtitles_observer(components)
     ------------------------------------------------------------
     --- Private methods
 
+    --- Read the visible subtitle on the requested track with audio-relative timings, or return nil.
+    local function read_adjusted_subtitle(track)
+        return subtitle.make_current { is_secondary = track, mp_api = mp_api, delay = true }
+    end
+
     --- Record the visible primary subtitle, redrawing only when selection recording changes it.
     local function append_primary_sub()
-        local current_sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        local current_sub = read_adjusted_subtitle("primary")
         private.all_dialogs.insert(current_sub)
         if not private.append_dialogue then
             return
@@ -175,7 +180,7 @@ local function make_subtitles_observer(components)
 
     --- Record the visible secondary subtitle once and update an active selection when it changes.
     local function append_secondary_sub()
-        local current_secondary = subtitle.make_current { is_secondary = true, mp_api = mp_api, delay = true }
+        local current_secondary = read_adjusted_subtitle("secondary")
         private.all_secondary_dialogs.insert(current_secondary)
         if not private.append_dialogue or not current_secondary then
             return
@@ -293,8 +298,8 @@ local function make_subtitles_observer(components)
 
     --- Collect up to n_lines primary subtitles with overlapping secondary text and adjusted timings.
     function public.collect_from_all_dialogues(n_lines)
-        local current_sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
-        local current_secondary_sub = subtitle.make_current { is_secondary = true, mp_api = mp_api, delay = true }
+        local current_sub = read_adjusted_subtitle("primary")
+        local current_secondary_sub = read_adjusted_subtitle("secondary")
         private.all_dialogs.insert(current_sub)
         private.all_secondary_dialogs.insert(current_secondary_sub)
         if current_sub == nil then
@@ -314,12 +319,10 @@ local function make_subtitles_observer(components)
     --- The caller has to call subs_observer.clear() afterward.
     function public.collect_from_current()
         if private.dialogs.is_empty() then
-            private.dialogs.insert(subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true })
+            private.dialogs.insert(read_adjusted_subtitle("primary"))
         end
         if private.secondary_dialogs.is_empty() then
-            private.secondary_dialogs.insert(
-                subtitle.make_current { is_secondary = true, mp_api = mp_api, delay = true }
-            )
+            private.secondary_dialogs.insert(read_adjusted_subtitle("secondary"))
         end
         local combined =
             subtitle.make_subtitle(private.dialogs.get_text(), public.get_timing("start"), public.get_timing("end"))
@@ -342,7 +345,7 @@ local function make_subtitles_observer(components)
     --- Set a manual timing boundary from the currently visible primary subtitle.
     function public.set_manual_timing_to_sub(position)
         h.assert_in(position, { "start", "end" })
-        local sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        local sub = read_adjusted_subtitle("primary")
         if sub then
             -- make_current already accounts for audio delay. Subtracting it again can move a valid start below zero.
             private.user_timings.set(position, sub[position])
@@ -356,7 +359,7 @@ local function make_subtitles_observer(components)
     --- Replace the selection with the current subtitle and begin recording subsequent events.
     function public.set_to_current_sub()
         public.clear()
-        if subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true } then
+        if read_adjusted_subtitle("primary") then
             start_appending()
             h.notify("Timings have been set to the current sub.", "info", 2)
         else
@@ -389,10 +392,8 @@ local function make_subtitles_observer(components)
 
     --- Include visible subtitles and return detached primary and secondary history lists.
     function public.all_subs_until_now()
-        private.all_dialogs.insert(subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true })
-        private.all_secondary_dialogs.insert(
-            subtitle.make_current { is_secondary = true, mp_api = mp_api, delay = true }
-        )
+        private.all_dialogs.insert(read_adjusted_subtitle("primary"))
+        private.all_secondary_dialogs.insert(read_adjusted_subtitle("secondary"))
         return private.all_dialogs.get_subs_list(), private.all_secondary_dialogs.get_subs_list()
     end
 
