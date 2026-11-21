@@ -38,8 +38,7 @@ test:
 	lua tests/run.lua
 	luajit tests/run.lua
 	# Keep the development symlink path so config-directory inference retains the installed layout.
-	MPVACIOUS_TEST=TRUE mpv --no-config --load-scripts=no --script="$(PREFIX)/scripts/$(PROJECT)" \
-		--vo=null --ao=null --frames=1 'av://lavfi:testsrc=duration=2:size=320x240:rate=1'
+	bash scripts/test_mpv.sh "$(PREFIX)/scripts/$(PROJECT)"
 
 version:
 	[ -n "$(VERSION)" ] || exit 1

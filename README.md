@@ -635,8 +635,7 @@ make test PREFIX=/path/to/mpv-config
 ```
 
 The results will be printed to the console.
-`mpv` prints `TESTS PASSED` on success and exits with a nonzero status on a caught test failure,
-causing `make test` to fail.
+The mpv run must report `[mpvacious] TESTS PASSED` and exit successfully.
 
 ### Issues and pull requests
 
