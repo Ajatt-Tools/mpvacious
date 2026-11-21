@@ -108,6 +108,7 @@ local function return_default(_, default)
     return default
 end
 
+--- Return the installed script path that mpv would report for the test config directory.
 local function get_script_directory()
     local config_dir = os.getenv("MPV_CONFIG_DIR") or ((os.getenv("HOME") or "~") .. "/.config/mpv")
     return config_dir .. "/scripts/mpvacious"

@@ -52,6 +52,8 @@ local function external_command_args(cur_lines, autoclip_custom_args)
     return args
 end
 
+--- Prefer recorded text on each track, falling back to the visible subtitle.
+--- Return nil if neither source has primary text. Prepare clipboard text only when requested.
 local function make_current_subtitle_lines(dependencies)
     local mp_api = dependencies.mp or mp
     local primary = dependencies.dialogs.get_text()
@@ -194,6 +196,7 @@ local function make_subtitles_observer(components)
         append_secondary_sub()
     end
 
+    --- Send the current subtitle lines to the active autocopy method when autocopy is on.
     local function copy_primary_sub()
         if private.autoclip_enabled then
             private.autoclip_method.call(make_current_subtitle_lines {
@@ -217,6 +220,7 @@ local function make_subtitles_observer(components)
         h.notify(string.format("Autocopy has been %s.", public.autocopy_status_str()))
     end
 
+    --- Copy the visible text of the requested track on demand.
     local function copy_subtitle(subtitle_id)
         -- subtitle_id = "secondary-sub-text" or "sub-text"
         public.copy_to_clipboard("copy-on-demand", mp_api.get_property(subtitle_id))
@@ -452,6 +456,7 @@ local function make_subtitles_observer(components)
         return not private.dialogs.is_empty()
     end
 
+    --- Set up autocopy from the active config and watch both subtitle tracks for changes.
     function public.init(menu, cfg_mgr)
         cfg_mgr.fail_if_not_ready()
         private.menu = menu

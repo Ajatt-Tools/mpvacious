@@ -52,6 +52,7 @@ local function get_effective_delay(kwargs)
     return mp_api.get_property_native(delay_property) - mp_api.get_property_native("audio-delay")
 end
 
+--- Create a subtitle with the supplied text and timing boundaries.
 function Subtitle:from_text(text, start_time, end_time)
     return self:new { ["text"] = text, ["start"] = start_time, ["end"] = end_time }
 end
@@ -62,12 +63,14 @@ local function make_subtitle(text, start_time, end_time)
 end
 
 --- Read the visible subtitle, optionally adjusting its raw timestamps relative to audio.
+--- Return nil when no valid subtitle is visible on the selected track.
 --- Options: is_secondary (track selector), mp_api (default: mp), delay (default: false).
 local function make_current(kwargs)
     return Subtitle:now(kwargs)
 end
 
---- Read a visible subtitle, applying its effective offset only when delay is true.
+--- Read a visible subtitle. Set delay = true to request audio-relative timestamps.
+--- Return nil when the selected track has no valid subtitle timings.
 --- Options: is_secondary (track selector), mp_api (default: mp), delay (default: false).
 function Subtitle:now(kwargs)
     local mp_api = kwargs.mp_api or mp
