@@ -23,6 +23,11 @@ local function make_play_control(components)
     ------------------------------------------------------------
     --- Private
 
+    --- Read the visible primary subtitle with audio-relative timings, or return nil if none is visible.
+    local function read_playback_subtitle()
+        return subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+    end
+
     --- Schedule a pause just before the adjusted subtitle end.
     local function stop_at_the_end(sub)
         self.pause_timer.set_stop_time(sub["end"] - 0.050)
@@ -31,7 +36,7 @@ local function make_play_control(components)
 
     --- Stop at the next visible subtitle, ignoring absent and unchanged events.
     local function check_sub()
-        local sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        local sub = read_playback_subtitle()
         if sub and sub ~= self.current_sub then
             mp_api.unobserve_property(check_sub)
             stop_at_the_end(sub)
@@ -51,7 +56,7 @@ local function make_play_control(components)
 
     --- Replay the visible primary subtitle using audio-relative seek and stop timings.
     function pub.play_till_sub_end()
-        local sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        local sub = read_playback_subtitle()
         if sub == nil then
             self.notify("No subtitle is currently playing", "error", 5)
             return
@@ -63,7 +68,7 @@ local function make_play_control(components)
 
     --- Watch the primary subtitle track and play until the next subtitle ends.
     function pub.play_till_next_sub_end()
-        self.current_sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        self.current_sub = read_playback_subtitle()
         mp_api.observe_property("sub-text", "string", check_sub)
         mp_api.set_property("pause", "no")
         self.notify("Waiting till next sub...", "info", 10)
@@ -82,7 +87,7 @@ local function make_play_control(components)
 
     --- Rewind slightly inside the visible primary subtitle's adjusted start time.
     function pub.sub_rewind()
-        local sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
+        local sub = read_playback_subtitle()
         if sub == nil then
             self.notify("No subtitle is currently visible", "error", 5)
             return
