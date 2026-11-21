@@ -339,7 +339,8 @@ local function make_subtitles_observer(components)
         h.assert_in(position, { "start", "end" })
         local sub = subtitle.make_current { is_secondary = false, mp_api = mp_api, delay = true }
         if sub then
-            private.user_timings.set(position, sub[position] - mp_api.get_property("audio-delay"))
+            -- make_current already accounts for audio delay. Subtracting it again can move a valid start below zero.
+            private.user_timings.set(position, sub[position])
             h.notify(h.capitalize_first_letter(position) .. " time has been set.")
             start_appending()
         else

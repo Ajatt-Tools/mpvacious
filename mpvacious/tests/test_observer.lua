@@ -317,6 +317,25 @@ local function test_manual_timing_fallback()
     end
 end
 
+--- Selecting either visible boundary must preserve the adjusted subtitle window used for export.
+local function test_manual_timing_to_visible_subtitle()
+    for _, case in ipairs {
+        { sub_delay = 0, audio_delay = 1, expected = { 0.5, 2 } },
+        { sub_delay = 2, audio_delay = 0.5, expected = { 3, 4.5 } },
+    } do
+        for _, position in ipairs { "start", "end" } do
+            local ctx = make_append_subtitle_test_context(false)
+            ctx.properties["sub-start"], ctx.properties["sub-end"] = 1.5, 3
+            ctx.properties["sub-delay"], ctx.properties["audio-delay"] = case.sub_delay, case.audio_delay
+            ctx.observer.set_manual_timing_to_sub(position)
+            local collected = ctx.observer.collect_from_current()
+            h.assert_equals(ctx.observer.user_altered(), true)
+            h.assert_equals({ collected["start"], collected["end"] }, case.expected)
+            h.assert_equals(collected:is_valid(), true)
+        end
+    end
+end
+
 --- An omitted setting removes spaces in the reported Japanese sentence, while false opts out.
 local function test_default_nuke_spaces_policy()
     local text = "確定申告 どうしよう…。 いや もちろん申告する。 納税もするけど"
@@ -349,6 +368,7 @@ local function run_tests()
     test_append_subtitle_inert_events()
     test_nuke_spaces_script_policy()
     test_manual_timing_fallback()
+    test_manual_timing_to_visible_subtitle()
     test_default_nuke_spaces_policy()
 end
 
