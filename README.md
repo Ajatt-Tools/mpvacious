@@ -623,10 +623,11 @@ bash scripts/symlink.sh
 make test
 ```
 
-The test target requires the development symlink created by `scripts/symlink.sh`.
+The test target requires the development symlink to point to the checkout where you run `make test`.
 It loads that path explicitly with unrelated scripts and mpv user configuration disabled,
 so the installed layout is preserved while the checkout is tested.
 The target exports its selected `PREFIX` as `MPV_CONFIG_DIR` for consistent directory tests in all runtimes.
+You can also run `bash scripts/run_tests.sh` directly from the repository root with the same `MPV_CONFIG_DIR`.
 For a custom mpv configuration directory, use the same directory for both commands:
 
 ```bash
