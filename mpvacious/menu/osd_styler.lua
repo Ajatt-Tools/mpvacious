@@ -90,6 +90,14 @@ function OSD:text(text)
     return self:append(text)
 end
 
+--- Display a negative boundary with its sign so it doesn't look like an unset boundary.
+function OSD:timing(seconds)
+    if seconds ~= nil and seconds < 0 then
+        return self:text("-" .. h.human_readable_time(-seconds))
+    end
+    return self:text(h.human_readable_time(seconds))
+end
+
 function OSD:new_layer()
     return self:append("\n")
 end

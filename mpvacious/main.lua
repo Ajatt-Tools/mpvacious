@@ -311,8 +311,8 @@ end
 
 function menu:print_header(osd)
     osd:submenu("mpvacious options"):newline()
-    osd:item("Timings: "):text(h.human_readable_time(subs_observer.get_timing("start")))
-    osd:item(" to "):text(h.human_readable_time(subs_observer.get_timing("end"))):newline()
+    osd:item("Timings: "):timing(subs_observer.get_timing("start"))
+    osd:item(" to "):timing(subs_observer.get_timing("end")):newline()
     osd:item("Autocopy: ")
         :text(subs_observer.autocopy_is_enabled_str())
         :item(" [")

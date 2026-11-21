@@ -284,7 +284,7 @@ local function make_subtitles_observer(components)
         return private.user_timings.is_set("start") or private.user_timings.is_set("end")
     end
 
-    --- Return a supported manual or recorded timing boundary, or -1 when unavailable.
+    --- Return a manual or recorded timing boundary, or nil when neither is available.
     function public.get_timing(position)
         h.assert_in(position, { "start", "end" })
         if private.user_timings.is_set(position) then
@@ -293,7 +293,7 @@ local function make_subtitles_observer(components)
         elseif not private.dialogs.is_empty() then
             return private.dialogs.get_time(position)
         end
-        return -1
+        return nil
     end
 
     --- Collect up to n_lines primary subtitles with overlapping secondary text and adjusted timings.
