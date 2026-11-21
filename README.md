@@ -615,27 +615,21 @@ Use `make format-check` to check without modifying files.
 
 ### Running tests
 
-Install a development symlink, then run the complete Lua, LuaJIT,
-and headless-mpv test matrix from the repository root:
+From the repository root, create a development symlink in a dedicated mpv config directory **once**.
+This keeps your normal installation and personal subtitle filters separate from the tests.
 
 ```bash
-bash scripts/symlink.sh
-make test
+MPV_CONFIG_DIR="$HOME/.cache/mpvacious-test" bash scripts/symlink.sh
 ```
 
-The test target requires the development symlink to point to the checkout where you run `make test`.
-It loads that path explicitly with unrelated scripts and mpv user configuration disabled,
-so the installed layout is preserved while the checkout is tested.
-The target exports its selected `PREFIX` as `MPV_CONFIG_DIR` for consistent directory tests in all runtimes.
-You can also run `bash scripts/run_tests.sh` directly from the repository root with the same `MPV_CONFIG_DIR`.
-For a custom mpv configuration directory, use the same directory for both commands:
+For each test run, pass that same directory as `PREFIX`:
 
 ```bash
-MPV_CONFIG_DIR=/path/to/mpv-config bash scripts/symlink.sh
-make test PREFIX=/path/to/mpv-config
+make test PREFIX="$HOME/.cache/mpvacious-test"
 ```
 
-The results will be printed to the console.
+This runs the suites under Lua, LuaJIT, and headless mpv.
+If you use multiple checkouts, give each its own test directory so its symlink points to the right checkout.
 The mpv run must report `[mpvacious] TESTS PASSED` and exit successfully.
 
 ### Issues and pull requests
