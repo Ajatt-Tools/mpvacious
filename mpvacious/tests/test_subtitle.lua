@@ -10,7 +10,11 @@ local subtitle = require("subtitles.subtitle")
 
 --- Preserve supplied table identity and fields while installing subtitle methods.
 local function test_constructor_preserves_table()
-    for _, options in ipairs { {}, { text = "Line", ["start"] = 0, ["end"] = 1, extra = "retained" } } do
+    for _, options in ipairs {
+        {},
+        { secondary = "", is_secondary = false, applied_delay = 0 },
+        { text = "Line", ["start"] = 0, ["end"] = 1, extra = "retained" },
+    } do
         local original = h.shallow_copy(options)
         local instance = subtitle.Subtitle:new(options)
         h.assert_equals(rawequal(instance, options), true)
@@ -37,6 +41,28 @@ local function test_constructor_rejects_invalid_options()
         local success, message = pcall(function() prototype:new(value) end)
         h.assert_equals(success, false)
         h.assert_equals(h.is_substr(message, "Expected type table, got " .. type(value)), true)
+        h.assert_equals(rawget(prototype, "__index"), nil)
+    end
+end
+
+--- Bad field values must not install subtitle methods or change the caller's fields.
+local function test_constructor_rejects_invalid_fields()
+    local prototype = subtitle.Subtitle:new {}
+    for _, case in ipairs {
+        { field = "text", value = false, expected = "string" },
+        { field = "secondary", value = 0, expected = "string" },
+        { field = "start", value = "10", expected = "number" },
+        { field = "end", value = true, expected = "number" },
+        { field = "applied_delay", value = false, expected = "number" },
+        { field = "is_secondary", value = "secondary", expected = "boolean" },
+    } do
+        local metatable = {}
+        local options = setmetatable({ [case.field] = case.value }, metatable)
+        local ok, message = pcall(prototype.new, prototype, options)
+        h.assert_equals(ok, false)
+        h.assert_equals(h.is_substr(message, "Expected type " .. case.expected .. ", got " .. type(case.value)), true)
+        h.assert_equals(rawequal(getmetatable(options), metatable), true)
+        h.assert_equals(options, { [case.field] = case.value })
         h.assert_equals(rawget(prototype, "__index"), nil)
     end
 end
@@ -334,6 +360,12 @@ local function test_make_current_raw_options()
     end
 end
 
+--- Both public readers accept omitted options on the default mpv API.
+local function test_current_without_options()
+    h.assert_equals(subtitle.Subtitle:now(), subtitle.Subtitle:now {})
+    h.assert_equals(subtitle.make_current(), subtitle.make_current {})
+end
+
 --- Missing timing properties reject raw and adjusted reads before consulting delay properties.
 local function test_make_current_options_without_visible_subtitle()
     for _, delay in ipairs { false, true } do
@@ -397,6 +429,7 @@ local function run_tests()
     test_constructor_preserves_table()
     test_constructor_defaults()
     test_constructor_rejects_invalid_options()
+    test_constructor_rejects_invalid_fields()
     test_is_same_event()
     test_eq_uses_same_event()
     test_time_overlap()
@@ -413,6 +446,7 @@ local function run_tests()
     test_get_effective_delay_offsets()
     test_make_current()
     test_make_current_raw_options()
+    test_current_without_options()
     test_make_current_options_without_visible_subtitle()
     test_clone()
 end

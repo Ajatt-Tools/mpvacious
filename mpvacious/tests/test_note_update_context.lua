@@ -10,6 +10,7 @@ local fixtures = require("tests.fixtures")
 local note_update_context = require("anki.note_update_context")
 local snapshot = require("config.snapshot")
 local subtitle_module = require("subtitles.subtitle")
+local subtitles_observer = require("subtitles.observer")
 
 --- Create an update configuration with the selected merge order.
 local function make_update_test_config(append_media)
@@ -259,6 +260,51 @@ local function make_update_test_context(options)
         mp = options.mp,
     },
         subtitle
+end
+
+--- Prepare Anki fields with the same subtitle observer used for clipboard text.
+local function make_space_removal_test_context(enabled)
+    local config = make_update_test_config(true)
+    config.nuke_spaces = enabled
+    config.autoclip_method = "clipboard"
+    local api = fixtures.make_subtitle_observer_test_api({})
+    local observer = subtitles_observer.new { mp = api }
+    observer.init({}, fixtures.make_config_manager(config))
+    return make_update_test_context {
+        result = make_update_test_result(),
+        jobs = {},
+        config = config,
+        observer = observer,
+    }
+end
+
+--- Latin letters protect only their own field. Disabling removal keeps spaces in both fields.
+local function test_exported_subtitle_field_spaces()
+    for _, enabled in ipairs { true, false } do
+        local context = make_space_removal_test_context(enabled)
+        for _, case in ipairs {
+            {
+                primary = "日本 語",
+                secondary = "café 한국",
+                compact_primary = "日本語",
+                compact_secondary = "café 한국",
+            },
+            {
+                primary = "日本 ABC",
+                secondary = "저는 학생입니다",
+                compact_primary = "日本 ABC",
+                compact_secondary = "저는학생입니다",
+            },
+        } do
+            local fields =
+                context.construct_note_fields { primary_text = case.primary, secondary_text = case.secondary }
+            local expected = { case.primary, case.secondary }
+            if enabled then
+                expected = { case.compact_primary, case.compact_secondary }
+            end
+            h.assert_equals({ fields.SentKanji, fields.SentEng }, expected)
+        end
+    end
 end
 
 --- Test both configured media merge orders.
@@ -1137,6 +1183,7 @@ local function run_tests(context)
     test_audio_job_receives_selected_padding()
     test_update_reuses_prepared_fields()
     test_construct_note_fields_uses_prepared_fields()
+    test_exported_subtitle_field_spaces()
     test_construct_note_fields_keeps_empty_prepared_fields()
     test_prepare_update_request_owns_execution_data()
     test_prepared_update_writes_captured_targets()

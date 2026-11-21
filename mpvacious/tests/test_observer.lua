@@ -9,6 +9,7 @@ local h = require("helpers")
 local subtitle = require("subtitles.subtitle")
 local subtitles_observer = require("subtitles.observer")
 local Menu = require("menu.menu")
+local OSD = require("menu.osd_styler")
 local fixtures = require("tests.fixtures")
 local defaults = require("config.defaults")
 
@@ -48,7 +49,7 @@ local function test_import_subs_separates_tracks_and_clear_resets_selection()
     observer.clear()
     h.assert_equals(observer.has_recorded_dialogs(), false)
     h.assert_equals(#observer.recorded_secondary_subs(), 0)
-    h.assert_equals(observer.get_timing("start"), -1)
+    h.assert_equals(observer.get_timing("start"), nil)
 end
 
 --- Verify cycling one observer's autocopy method does not alter another.
@@ -99,6 +100,28 @@ local function make_observer_api_test_properties()
     }
 end
 
+--- Autocopy reads only missing tracks and skips the secondary lookup without a primary subtitle.
+local function test_autocopy_track_fallback_reads()
+    for _, case in ipairs {
+        { recorded = {}, primary_reads = 1, secondary_reads = 1 },
+        { recorded = { subtitle.make_subtitle("Recorded", 1, 2) }, primary_reads = 0, secondary_reads = 1 },
+        { recorded = { make_test_secondary_sub("Translation", 1, 2) }, primary_reads = 1, secondary_reads = 0 },
+        { recorded = {}, no_primary = true, primary_reads = 1, secondary_reads = 0 },
+    } do
+        local properties = make_observer_api_test_properties()
+        if case.no_primary then
+            properties["sub-text"] = nil
+        end
+        local api, _, reads = fixtures.make_subtitle_observer_test_api(properties)
+        local observer = subtitles_observer.new { mp = api }
+        observer.init({}, fixtures.make_config_manager { autoclip = false, autoclip_method = "custom_command" })
+        observer.import_subs(case.recorded)
+        observer.toggle_autocopy()
+        h.assert_equals(reads["sub-text"] or 0, case.primary_reads)
+        h.assert_equals(reads["secondary-sub-text"] or 0, case.secondary_reads)
+    end
+end
+
 --- Register callbacks only on the supplied API and collect its independently delayed tracks.
 local function test_injected_api_observers_and_history()
     local properties = make_observer_api_test_properties()
@@ -145,6 +168,13 @@ local function make_append_subtitle_test_context(recording)
     return { observer = observer, properties = properties, observers = observers, reads = reads, state = state }
 end
 
+--- Make a track unavailable without delivering another property callback.
+local function hide_test_subtitle(properties, prefix)
+    for _, suffix in ipairs { "text", "start", "end" } do
+        properties[prefix .. suffix] = nil
+    end
+end
+
 --- Read a callback's subtitle once, storing it in history and only updating an active selection.
 local function assert_append_subtitle_test_case(case, recording)
     local ctx = make_append_subtitle_test_context(recording)
@@ -156,6 +186,8 @@ local function assert_append_subtitle_test_case(case, recording)
     ctx.observers[case.property].callback()
     h.assert_equals(ctx.reads[case.property], 1)
     local selected = ctx.observer[case.selection]()
+    -- The history accessor also records visible subtitles. Hide this one so only the callback can supply it.
+    hide_test_subtitle(ctx.properties, case.prefix)
     local histories = { ctx.observer.all_subs_until_now() }
     local expected_history, expected_selected, expected_updates = 1, 0, before
     if recording then
@@ -203,6 +235,7 @@ local function test_secondary_end_extension_redraw()
         local selection = ctx.observer.recorded_secondary_subs()
         h.assert_equals({ #selection, selection[1]["end"] }, { 1, expected_end })
     end
+    hide_test_subtitle(ctx.properties, "secondary-sub-")
     local _, history = ctx.observer.all_subs_until_now()
     h.assert_equals({ #history, history[1]["end"] }, { 1, expected_end })
 end
@@ -222,9 +255,7 @@ local function assert_inert_append_subtitle_test_case(case, recording, disappear
     local ctx = make_append_subtitle_test_context(recording)
     local before = snapshot_append_subtitle_test_state(ctx)
     if disappeared then
-        for _, suffix in ipairs { "text", "start", "end" } do
-            ctx.properties[case.prefix .. suffix] = nil
-        end
+        hide_test_subtitle(ctx.properties, case.prefix)
     end
     ctx.reads[case.property] = 0
     ctx.observers[case.property].callback()
@@ -261,6 +292,7 @@ end
 
 local NUKE_SPACES_TEST_CASES = {
     { text = "日 本", enabled = "日本" },
+    { text = "日　本 語", enabled = "日　本語" }, -- Keep the U+3000 space even when removing the ASCII one.
     { text = "Latin words", enabled = "Latin words" },
     { text = "日本 語", enabled = "日本語" },
     { text = "こんにちは 世界", enabled = "こんにちは世界" },
@@ -322,8 +354,26 @@ local function assert_manual_timing_fallback_test_case(position, time)
     end
     h.assert_equals(ctx.observer.get_timing(other_position), other_time)
     ctx.observer.clear()
-    h.assert_equals({ ctx.observer.get_timing("start"), ctx.observer.get_timing("end") }, { -1, -1 })
+    h.assert_equals(ctx.observer.get_timing("start"), nil)
+    h.assert_equals(ctx.observer.get_timing("end"), nil)
+    h.assert_equals(ctx.observer.collect_from_current():is_valid(), false)
     h.assert_equals(ctx.observer.user_altered(), false)
+end
+
+--- Show the difference between an unset boundary and a signed audio-relative timestamp.
+local function test_menu_timing_display()
+    local ctx = make_append_subtitle_test_context(false)
+    h.assert_equals(OSD:new():timing(ctx.observer.get_timing("start")):get_text(), "empty")
+    for _, case in ipairs {
+        { time = -0.25, expected = "-00m00s250ms" },
+        { time = -1, expected = "-00m01s000ms" },
+        { time = 0, expected = "00m00s000ms" },
+        { time = 1.5, expected = "00m01s500ms" },
+    } do
+        ctx.properties["time-pos"] = case.time + ctx.properties["audio-delay"]
+        ctx.observer.set_manual_timing("start")
+        h.assert_equals(OSD:new():timing(ctx.observer.get_timing("start")):get_text(), case.expected)
+    end
 end
 
 --- Retain recorded fallback for unset boundaries while honoring negative and zero manual values.
@@ -381,12 +431,14 @@ local function run_tests()
     test_autoclip_method_state_is_isolated()
     test_autocopy_toggle_refreshes_open_menu()
     test_injected_api_observers_and_history()
+    test_autocopy_track_fallback_reads()
     test_injected_api_current_collection()
     test_append_subtitle_reads_once()
     test_secondary_end_extension_redraw()
     test_append_subtitle_inert_events()
     test_nuke_spaces_script_policy()
     test_manual_timing_fallback()
+    test_menu_timing_display()
     test_manual_timing_to_visible_subtitle()
     test_default_nuke_spaces_policy()
 end
