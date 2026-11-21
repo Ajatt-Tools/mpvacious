@@ -595,7 +595,7 @@ Install the project in development mode to easily test and commit your changes.
 
 Try these libre code editors with [lua](https://wiki.archlinux.org/title/Lua) support:
 
-- [pycharm-community-edition](https://archlinux.org/packages/?name=pycharm-community-edition) with [emmylua](https://emmylua.github.io/installation.html)
+- [pycharm-community-edition](https://archlinux.org/packages/?name=pycharm-community-edition) with [emmylua](https://github.com/EmmyLua/Intellij-EmmyLua2)
 - [vscodium](https://aur.archlinux.org/packages/vscodium) with [sumneko.lua](https://open-vsx.org/extension/sumneko/lua)
 
 Make sure to use an automatic code formatter.
