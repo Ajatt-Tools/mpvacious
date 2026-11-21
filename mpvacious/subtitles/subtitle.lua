@@ -10,6 +10,25 @@ local h = require("helpers")
 
 local SAME_EVENT_TIME_TOLERANCE_SECONDS = 0.05
 
+local SUBTITLE_FIELD_TYPES = {
+    text = "string",
+    secondary = "string",
+    start = "number",
+    ["end"] = "number",
+    is_secondary = "boolean",
+    applied_delay = "number",
+}
+
+local function assert_subtitle_fields(o)
+    -- Only the caller's own fields survive replacing its metatable. False and zero still count as supplied.
+    for field, expected_type in pairs(SUBTITLE_FIELD_TYPES) do
+        local value = rawget(o, field)
+        if value ~= nil then
+            h.assert_type(value, expected_type)
+        end
+    end
+end
+
 local Subtitle = {
     ["text"] = "",
     ["secondary"] = "",
@@ -25,6 +44,7 @@ local Subtitle = {
 function Subtitle:new(o)
     o = o or {}
     h.assert_type(o, "table")
+    assert_subtitle_fields(o)
     setmetatable(o, self)
     self.__index = self
     return o
