@@ -52,25 +52,25 @@ local function external_command_args(cur_lines, autoclip_custom_args)
     return args
 end
 
+--- Read the visible subtitle only if the track has no recorded text.
+local function recorded_or_visible_text(dialogs, mp_api, property)
+    local text = dialogs.get_text()
+    if h.is_empty(text) then
+        return mp_api.get_property(property)
+    end
+    return text
+end
+
 --- Prefer recorded text on each track, falling back to the visible subtitle.
 --- Return nil if neither source has primary text. Prepare clipboard text only when requested.
 local function make_current_subtitle_lines(dependencies)
     local mp_api = dependencies.mp or mp
-    local primary = dependencies.dialogs.get_text()
-
-    if h.is_empty(primary) then
-        primary = mp_api.get_property("sub-text")
-    end
-
+    local primary = recorded_or_visible_text(dependencies.dialogs, mp_api, "sub-text")
     if h.is_empty(primary) then
         return nil
     end
 
-    local secondary = dependencies.secondary_dialogs.get_text()
-
-    if h.is_empty(secondary) then
-        secondary = mp_api.get_property("secondary-sub-text") or ""
-    end
+    local secondary = recorded_or_visible_text(dependencies.secondary_dialogs, mp_api, "secondary-sub-text") or ""
 
     return {
         get_prepared = function()
