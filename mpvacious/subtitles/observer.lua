@@ -175,10 +175,11 @@ local function make_subtitles_observer(components)
     local function append_secondary_sub()
         local current_secondary = subtitle.make_current { is_secondary = true, mp_api = mp_api, delay = true }
         private.all_secondary_dialogs.insert(current_secondary)
-        if not private.append_dialogue then
+        if not private.append_dialogue or not current_secondary then
             return
         end
-        if private.secondary_dialogs.insert(current_secondary) then
+        -- History can extend an event's end in place. Give the selection its own copy so it notices the extension.
+        if private.secondary_dialogs.insert(current_secondary:clone()) then
             private.menu:update()
         end
     end

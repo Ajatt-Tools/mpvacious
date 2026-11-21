@@ -189,6 +189,24 @@ local function test_append_subtitle_reads_once()
     end
 end
 
+--- An end-only extension redraws the recorded translation once. An exact repeat does not.
+local function test_secondary_end_extension_redraw()
+    local ctx = make_append_subtitle_test_context(true)
+    local before = ctx.state.update_count
+    local expected_end = ctx.observer.recorded_secondary_subs()[1]["end"] + 2
+    ctx.properties["secondary-sub-end"] = ctx.properties["secondary-sub-end"] + 2
+    ctx.reads["secondary-sub-text"] = 0
+    for delivery = 1, 2 do
+        ctx.observers["secondary-sub-text"].callback()
+        h.assert_equals(ctx.reads["secondary-sub-text"], delivery)
+        h.assert_equals(ctx.state.update_count, before + 1)
+        local selection = ctx.observer.recorded_secondary_subs()
+        h.assert_equals({ #selection, selection[1]["end"] }, { 1, expected_end })
+    end
+    local _, history = ctx.observer.all_subs_until_now()
+    h.assert_equals({ #history, history[1]["end"] }, { 1, expected_end })
+end
+
 --- Capture detached history, selection, and redraw state before delivering an inert callback.
 local function snapshot_append_subtitle_test_state(ctx)
     return h.deep_copy {
@@ -365,6 +383,7 @@ local function run_tests()
     test_injected_api_observers_and_history()
     test_injected_api_current_collection()
     test_append_subtitle_reads_once()
+    test_secondary_end_extension_redraw()
     test_append_subtitle_inert_events()
     test_nuke_spaces_script_policy()
     test_manual_timing_fallback()
