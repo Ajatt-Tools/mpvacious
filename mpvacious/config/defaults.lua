@@ -35,7 +35,9 @@ this.get_default = function()
         -- The user should not modify anything below.
 
         -- Common
-        nuke_spaces = true, -- remove all spaces from the primary subtitles on exported anki cards and when copying text to clipboard.
+        -- When enabled, remove spaces from copied subtitles and both Anki subtitle fields
+        -- only if the text contains Chinese, Japanese, or Korean letters and no Latin letters.
+        nuke_spaces = true,
         clipboard_trim_enabled = true, -- remove unnecessary characters from strings before copying to the clipboard
         use_ffmpeg = false, -- if set to true, use ffmpeg to create audio clips and snapshots. by default use mpv.
         reload_config_before_card_creation = true, -- for convenience, read config file from disk before a card is made.
