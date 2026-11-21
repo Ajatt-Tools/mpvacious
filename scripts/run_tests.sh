@@ -43,7 +43,9 @@ check_mpv_test_output() {
 }
 
 main() {
-    export MPV_CONFIG_DIR="${MPV_CONFIG_DIR:-"$HOME/.config/mpv"}"
+    MPV_CONFIG_DIR=${MPV_CONFIG_DIR:-"$HOME/.config/mpv"}
+    # Keep standalone and mpv paths identical even when PREFIX ends in a slash.
+    export MPV_CONFIG_DIR="${MPV_CONFIG_DIR%/}"
     local script_path="$MPV_CONFIG_DIR/scripts/mpvacious"
     check_test_symlink "$script_path" "$PWD/mpvacious"
 
