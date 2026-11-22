@@ -278,24 +278,26 @@ local function make_space_removal_test_context(enabled)
     }
 end
 
+local SUBTITLE_FIELD_SPACE_TEST_CASES = {
+    {
+        primary = "日本 語",
+        secondary = "café 한국",
+        compact_primary = "日本語",
+        compact_secondary = "café 한국",
+    },
+    {
+        primary = "日本 ABC",
+        secondary = "저는 학생입니다",
+        compact_primary = "日本 ABC",
+        compact_secondary = "저는학생입니다",
+    },
+}
+
 --- Latin letters protect only their own field. Disabling removal keeps spaces in both fields.
 local function test_exported_subtitle_field_spaces()
     for _, enabled in ipairs { true, false } do
         local context = make_space_removal_test_context(enabled)
-        for _, case in ipairs {
-            {
-                primary = "日本 語",
-                secondary = "café 한국",
-                compact_primary = "日本語",
-                compact_secondary = "café 한국",
-            },
-            {
-                primary = "日本 ABC",
-                secondary = "저는 학생입니다",
-                compact_primary = "日本 ABC",
-                compact_secondary = "저는학생입니다",
-            },
-        } do
+        for _, case in ipairs(SUBTITLE_FIELD_SPACE_TEST_CASES) do
             local fields =
                 context.construct_note_fields { primary_text = case.primary, secondary_text = case.secondary }
             local expected = { case.primary, case.secondary }
