@@ -36,7 +36,8 @@ local Subtitle = {
     ["end"] = -1,
     ["is_secondary"] = false,
     -- Effective subtitle-minus-audio offset already applied to the timestamps.
-    -- Nil means raw timings. Zero means an adjustment was applied with no shift.
+    -- Nil means no offset is recorded on this object. Collected timings may already be adjusted.
+    -- Zero means an adjustment was applied with no shift.
     ["applied_delay"] = nil,
 }
 
