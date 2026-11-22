@@ -478,6 +478,8 @@ local function make_subtitles_observer(components)
 
         mp_api.observe_property("sub-text", "string", handle_primary_sub)
         mp_api.observe_property("secondary-sub-text", "string", handle_secondary_sub)
+        -- A translation can stay on screen longer without its text changing.
+        mp_api.observe_property("secondary-sub-end", "number", handle_secondary_sub)
     end
 
     return public
