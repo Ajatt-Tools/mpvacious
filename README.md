@@ -615,22 +615,18 @@ Use `make format-check` to check without modifying files.
 
 ### Running tests
 
-From the repository root, create a development symlink in a dedicated mpv config directory **once**.
-This keeps your normal installation and personal subtitle filters separate from the tests.
+From the repository root, run:
 
 ```bash
-MPV_CONFIG_DIR="$HOME/.cache/mpvacious-test" bash scripts/symlink.sh
+make test
 ```
 
-For each test run, pass that same directory as `PREFIX`:
-
-```bash
-make test PREFIX="$HOME/.cache/mpvacious-test"
-```
-
-This runs the suites under Lua, LuaJIT, and headless mpv.
-If you use multiple checkouts, give each its own test directory so its symlink points to the right checkout.
+This uses GNU Make and Bash to run the suites under Lua, LuaJIT, and headless mpv.
 The mpv run must report `[mpvacious] TESTS PASSED` and exit successfully.
+
+If you haven't set up a [development symlink](#development-mode---using-git), run `bash scripts/symlink.sh` once.
+The symlink must point to the checkout you're testing.
+If your mpv config directory is somewhere other than `~/.config/mpv`, run `make test PREFIX=/path/to/mpv-config`.
 
 ### Issues and pull requests
 
