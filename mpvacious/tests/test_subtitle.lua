@@ -87,6 +87,19 @@ local function test_is_same_event()
     )
 end
 
+--- Compare timeline positions independently of text and the tolerance used for event equality.
+local function test_inclusive_timeline_order()
+    local first = subtitle.make_subtitle("Line", 1, 3)
+    for _, case in ipairs {
+        { other = subtitle.make_subtitle("Other", 1, 3), reverse = true },
+        { other = subtitle.make_subtitle("Line", 1, 3.01), reverse = false },
+        { other = subtitle.make_subtitle("Other", 2, 2.5), reverse = false },
+    } do
+        h.assert_equals(first <= case.other, true)
+        h.assert_equals(case.other <= first, case.reverse)
+    end
+end
+
 --- Verify equality delegates to subtitle event comparison.
 local function test_eq_uses_same_event()
     -- __eq delegates to is_same_event: same text and timing within tolerance.
@@ -126,20 +139,31 @@ local function test_duration_and_overlap_duration()
     end
 end
 
---- Allow only matching forward subtitle expansions without a gap.
-local function test_can_expand_with()
-    h.assert_equals(subtitle.make_subtitle("A", 0, 1):can_expand_with(subtitle.make_subtitle("A", 1, 2)), true)
-    h.assert_equals(subtitle.make_subtitle("A", 0, 2):can_expand_with(subtitle.make_subtitle("A", 1, 3)), true)
-    h.assert_equals(subtitle.make_subtitle("A", 0, 1):can_expand_with(subtitle.make_subtitle("A", 1.01, 2)), false)
-    h.assert_equals(subtitle.make_subtitle("A", 1, 2):can_expand_with(subtitle.make_subtitle("A", 0, 1)), false)
-    h.assert_equals(subtitle.make_subtitle("A", 0, 1):can_expand_with(subtitle.make_subtitle("B", 0.5, 2)), false)
+--- Same-text subtitle events one frame apart can merge in either order without relaxing exact overlap checks.
+local function test_can_merge_with()
+    local first = subtitle.make_subtitle("A", 1, 2)
+    for _, case in ipairs {
+        { text = "A", start = 2, expected = true },
+        { text = "A", start = 2.042, expected = true },
+        { text = "A", start = 2.045, expected = true },
+        { text = "A", start = 2.046, expected = false },
+        { text = "B", start = 1.5, expected = false },
+    } do
+        local second = subtitle.make_subtitle(case.text, case.start, 3)
+        h.assert_equals(first:can_merge_with(second), case.expected)
+        h.assert_equals(second:can_merge_with(first), case.expected)
+        h.assert_equals(first:overlaps_or_touches_in_time(second), case.start <= 2)
+    end
 end
 
---- Expand the end timestamp without changing the start.
-local function test_expand_end_time()
-    local expanded = subtitle.make_subtitle("A", 0, 1):expand_end_time(subtitle.make_subtitle("A", 1, 3))
-    h.assert_equals(expanded["start"], 0)
-    h.assert_equals(expanded["end"], 3)
+--- Merging returns a new span and leaves both source subtitles unchanged.
+local function test_merge_with()
+    local first, second = subtitle.make_subtitle("A", 1, 2), subtitle.make_subtitle("A", 2.042, 3)
+    for _, merged in ipairs { first:merge_with(second), second:merge_with(first) } do
+        h.assert_equals({ merged.text, merged.start, merged["end"] }, { "A", 1, 3 })
+        h.assert_equals(rawequal(merged, first) or rawequal(merged, second), false)
+    end
+    h.assert_equals({ first.start, first["end"], second.start, second["end"] }, { 1, 2, 2.042, 3 })
 end
 
 --- Replace clone timings without changing the source and retain chainable subtitle methods.
@@ -432,10 +456,11 @@ local function run_tests()
     test_constructor_rejects_invalid_fields()
     test_is_same_event()
     test_eq_uses_same_event()
+    test_inclusive_timeline_order()
     test_time_overlap()
     test_duration_and_overlap_duration()
-    test_can_expand_with()
-    test_expand_end_time()
+    test_can_merge_with()
+    test_merge_with()
     test_set_timings()
     test_set_timings_rejects_invalid_types_atomically()
     test_delay_records_applied_offset()

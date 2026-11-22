@@ -127,10 +127,9 @@ local function test_timing_values_require_numbers()
     manual.set("start", 10)
     manual.set("end", 20)
     for _, position in ipairs { "start", "end" } do
-        for _, case in ipairs { {}, { value = "10" }, { value = false }, { value = {} }, { value = h.noop } } do
-            local success, message = pcall(manual.set, position, case.value)
-            h.assert_equals(success, false)
-            h.assert_equals(h.is_substr(message, "Expected type number, got " .. type(case.value)), true)
+        local set_boundary = function(value) manual.set(position, value) end
+        for _, case in ipairs(make_wrong_type_argument_test_cases("number")) do
+            assert_type_argument_test_rejected(set_boundary, case.value, "number")
             h.assert_equals({ manual.get("start"), manual.get("end") }, { 10, 20 })
             h.assert_equals(manual.is_set(position), true)
         end

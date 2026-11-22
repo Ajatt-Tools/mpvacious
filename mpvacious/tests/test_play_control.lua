@@ -59,6 +59,18 @@ local function make_playback_timing_test_cases()
     }
 end
 
+--- Playback continues at the boundary and pauses once when the registered timer crosses it.
+local function assert_playback_timer_boundary(ctx, boundary)
+    local callback = find_play_control_test_observer(ctx.state, "time-pos")
+    h.assert_equals(ctx.state.observers[callback].format, "number")
+    callback("time-pos", boundary)
+    h.assert_equals(ctx.state.writes, { { "pause", "no" } })
+    h.assert_equals(find_play_control_test_observer(ctx.state, "time-pos"), callback)
+    callback("time-pos", boundary + 0.001)
+    h.assert_equals(ctx.state.writes, { { "pause", "no" }, { "pause", "yes" } })
+    h.assert_equals(ctx.state.observers, {})
+end
+
 --- Replay seeks and pauses using the adjusted subtitle boundaries, applying the offset once.
 local function assert_playback_replay_test_case(case)
     local ctx =
@@ -66,14 +78,7 @@ local function assert_playback_replay_test_case(case)
     local offset = case.subtitle_delay - case.audio_delay
     ctx.control.play_till_sub_end()
     h.assert_equals(ctx.state.commands, { { "seek", 10 + offset, "absolute" } })
-    local callback = find_play_control_test_observer(ctx.state, "time-pos")
-    h.assert_equals(ctx.state.observers[callback].format, "number")
-    local boundary = 12 + offset - 0.050
-    callback("time-pos", boundary)
-    h.assert_equals(ctx.state.writes, { { "pause", "no" } })
-    callback("time-pos", boundary + 0.001)
-    h.assert_equals(ctx.state.writes, { { "pause", "no" }, { "pause", "yes" } })
-    h.assert_equals(ctx.state.observers, {})
+    assert_playback_timer_boundary(ctx, 12 + offset - 0.050)
 end
 
 --- Rewind uses adjusted start timing and cancels an already scheduled stop timer.
@@ -122,11 +127,8 @@ local function assert_playback_wait_test_case(initially_visible)
     ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Next", 20, 23
     callback()
     h.assert_equals(ctx.state.observers[callback], nil)
-    local timer_callback = find_play_control_test_observer(ctx.state, "time-pos")
-    timer_callback("time-pos", 23 + 1.5 - 0.050 + 0.001)
+    assert_playback_timer_boundary(ctx, 23 + 1.5 - 0.050)
     h.assert_equals(ctx.state.commands, {})
-    h.assert_equals(ctx.state.writes, { { "pause", "no" }, { "pause", "yes" } })
-    h.assert_equals(ctx.state.observers, {})
 end
 
 --- Start waiting both with a visible subtitle and during a subtitle gap.
@@ -217,6 +219,26 @@ local function test_pause_timer_stop_and_restart()
     h.assert_equals(ctx.state.observers, {})
 end
 
+--- Rearming before a pause replaces the boundary without registering the same callback twice.
+local function test_pause_timer_rearm()
+    for _, replacement in ipairs { -1, 0, 5, 20 } do
+        local ctx = make_play_control_test_context()
+        local timer = pause_timer.new { mp = ctx.mp }
+        timer.set_stop_time(10)
+        timer.set_stop_time(replacement)
+        h.assert_equals(ctx.state.registration_counts[timer.check_stop], 1)
+        timer.check_stop("time-pos", replacement)
+        h.assert_equals(ctx.state.writes, {})
+        timer.check_stop("time-pos", replacement + 0.001)
+        -- A late notification after the timer stops must not pause playback again.
+        timer.check_stop("time-pos", replacement + 1)
+        h.assert_equals(ctx.state.writes, { { "pause", "yes" } })
+        h.assert_equals(ctx.state.unobserved, { timer.check_stop })
+        timer.set_stop_time(30)
+        h.assert_equals(ctx.state.registration_counts[timer.check_stop], 2)
+    end
+end
+
 --- Controls sharing one mpv API still retain separate waiting subtitles and pause timers.
 local function test_playback_instances_keep_waiting_state()
     local ctx = make_play_control_test_context()
@@ -277,6 +299,7 @@ local function run_tests()
     test_subtitle_step_commands()
     test_pause_timer_instances_are_independent()
     test_pause_timer_stop_and_restart()
+    test_pause_timer_rearm()
     test_playback_instances_keep_waiting_state()
     test_pause_timer_rejects_invalid_stop_times()
     test_pause_timer_ignores_unavailable_time()

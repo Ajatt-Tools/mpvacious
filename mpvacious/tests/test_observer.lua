@@ -100,25 +100,43 @@ local function make_observer_api_test_properties()
     }
 end
 
---- Autocopy reads only missing tracks and skips the secondary lookup without a primary subtitle.
+local AUTOCOPY_FALLBACK_TEST_CONFIG = {
+    autoclip = false,
+    autoclip_method = "custom_command",
+    autoclip_custom_args = "lookup %MPV_PRIMARY% %MPV_SECONDARY%",
+}
+
+--- Capture both subtitle arguments at the command boundary without launching a process.
+local function assert_autocopy_fallback_test_case(case)
+    local properties = make_observer_api_test_properties()
+    if case.no_primary then
+        properties["sub-text"] = nil
+    end
+    local api, _, reads = fixtures.make_subtitle_observer_test_api(properties)
+    local commands = {}
+    local observer = subtitles_observer.new {
+        mp = api,
+        subprocess = function(request) table.insert(commands, request.args) end,
+    }
+    observer.init({}, fixtures.make_config_manager(AUTOCOPY_FALLBACK_TEST_CONFIG))
+    observer.import_subs(case.recorded)
+    observer.toggle_autocopy()
+    h.assert_equals(commands, case.commands)
+    h.assert_equals({ reads["sub-text"] or 0, reads["secondary-sub-text"] or 0 }, case.reads)
+end
+
+--- Autocopy prefers each track's recorded text and dispatches nothing without primary text.
 local function test_autocopy_track_fallback_reads()
+    local primary = subtitle.make_subtitle("Recorded", 1, 2)
+    local secondary = make_test_secondary_sub("Translation", 1, 2)
     for _, case in ipairs {
-        { recorded = {}, primary_reads = 1, secondary_reads = 1 },
-        { recorded = { subtitle.make_subtitle("Recorded", 1, 2) }, primary_reads = 0, secondary_reads = 1 },
-        { recorded = { make_test_secondary_sub("Translation", 1, 2) }, primary_reads = 1, secondary_reads = 0 },
-        { recorded = {}, no_primary = true, primary_reads = 1, secondary_reads = 0 },
+        { recorded = {}, reads = { 1, 1 }, commands = { { "lookup", "Primary", "Secondary" } } },
+        { recorded = { primary }, reads = { 0, 1 }, commands = { { "lookup", "Recorded", "Secondary" } } },
+        { recorded = { secondary }, reads = { 1, 0 }, commands = { { "lookup", "Primary", "Translation" } } },
+        { recorded = { primary, secondary }, reads = { 0, 0 }, commands = { { "lookup", "Recorded", "Translation" } } },
+        { recorded = {}, no_primary = true, reads = { 1, 0 }, commands = {} },
     } do
-        local properties = make_observer_api_test_properties()
-        if case.no_primary then
-            properties["sub-text"] = nil
-        end
-        local api, _, reads = fixtures.make_subtitle_observer_test_api(properties)
-        local observer = subtitles_observer.new { mp = api }
-        observer.init({}, fixtures.make_config_manager { autoclip = false, autoclip_method = "custom_command" })
-        observer.import_subs(case.recorded)
-        observer.toggle_autocopy()
-        h.assert_equals(reads["sub-text"] or 0, case.primary_reads)
-        h.assert_equals(reads["secondary-sub-text"] or 0, case.secondary_reads)
+        assert_autocopy_fallback_test_case(case)
     end
 end
 
@@ -166,6 +184,26 @@ local function make_append_subtitle_test_context(recording)
     )
     if recording then observer.set_to_current_sub() end
     return { observer = observer, properties = properties, observers = observers, reads = reads, state = state }
+end
+
+--- Quick collection from the second subtitle event must return the merged line.
+local function test_quick_collection_from_merged_subtitle()
+    for _, with_next in ipairs { false, true } do
+        local ctx = make_append_subtitle_test_context(false)
+        ctx.properties["sub-delay"], ctx.properties["audio-delay"] = 0, 0
+        ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Line", 0, 1
+        ctx.observers["sub-text"].callback()
+        if with_next then
+            ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Next", 3, 4
+            ctx.observers["sub-text"].callback()
+        end
+        ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Line", 1.042, 2
+        -- The first collection merges the two events. The second finds the merged line already stored.
+        for _ = 1, 2 do
+            local collected = ctx.observer.collect_from_all_dialogues(1)
+            h.assert_equals({ collected.text, collected.start, collected["end"] }, { "Line", 0, 2 })
+        end
+    end
 end
 
 --- Make a track unavailable without delivering another property callback.
@@ -228,8 +266,8 @@ local function test_secondary_end_extension_redraw()
     local expected_end = ctx.observer.recorded_secondary_subs()[1]["end"] + 2
     ctx.properties["secondary-sub-end"] = ctx.properties["secondary-sub-end"] + 2
     ctx.reads["secondary-sub-text"] = 0
-    for delivery = 1, 2 do
-        ctx.observers["secondary-sub-text"].callback()
+    for delivery, property in ipairs { "secondary-sub-end", "secondary-sub-text" } do
+        ctx.observers[property].callback(property, ctx.properties[property])
         h.assert_equals(ctx.reads["secondary-sub-text"], delivery)
         h.assert_equals(ctx.state.update_count, before + 1)
         local selection = ctx.observer.recorded_secondary_subs()
@@ -238,6 +276,52 @@ local function test_secondary_end_extension_redraw()
     hide_test_subtitle(ctx.properties, "secondary-sub-")
     local _, history = ctx.observer.all_subs_until_now()
     h.assert_equals({ #history, history[1]["end"] }, { 1, expected_end })
+end
+
+--- Deliver a visible secondary event using the registered text or timing callback.
+local function deliver_secondary_test_event(ctx, text, start_time, end_time, property)
+    ctx.properties["secondary-sub-text"] = text
+    ctx.properties["secondary-sub-start"] = start_time
+    ctx.properties["secondary-sub-end"] = end_time
+    ctx.observers[property].callback(property, ctx.properties[property])
+end
+
+--- A backward seek and end correction must leave only the revised event in both lists.
+local function test_secondary_end_extension_after_seek()
+    local ctx = make_append_subtitle_test_context(true)
+    deliver_secondary_test_event(ctx, "Later", 20, 22, "secondary-sub-text")
+    deliver_secondary_test_event(ctx, "Secondary", 11, 13, "secondary-sub-text")
+    local before = ctx.state.update_count
+    deliver_secondary_test_event(ctx, "Secondary", 11, 14, "secondary-sub-end")
+    deliver_secondary_test_event(ctx, "Secondary", 11, 14, "secondary-sub-text")
+    h.assert_equals(ctx.state.update_count, before + 1)
+    hide_test_subtitle(ctx.properties, "secondary-sub-")
+    local _, history = ctx.observer.all_subs_until_now()
+    for _, list in ipairs { history, ctx.observer.recorded_secondary_subs() } do
+        h.assert_equals(#list, 2)
+        h.assert_equals({ list[1].text, list[1].start, list[1]["end"] }, { "Secondary", 11.5, 14.5 })
+        h.assert_equals({ list[2].text, list[2].start, list[2]["end"] }, { "Later", 20.5, 22.5 })
+    end
+end
+
+--- A history correction must not change the translation exported from an earlier menu selection.
+local function test_imported_secondary_selection_keeps_original_end()
+    local ctx = make_append_subtitle_test_context(false)
+    deliver_secondary_test_event(ctx, "Translation", 8, 9, "secondary-sub-text")
+    local primary, secondary = ctx.observer.all_subs_until_now()
+    ctx.observer.import_subs { primary[1], secondary[1] }
+    h.assert_equals(ctx.observer.is_appending(), false)
+    h.assert_equals(ctx.observer.collect_from_current().secondary, "")
+    deliver_secondary_test_event(ctx, "Translation", 8, 14, "secondary-sub-end")
+    hide_test_subtitle(ctx.properties, "secondary-sub-")
+    local _, history = ctx.observer.all_subs_until_now()
+    h.assert_equals(#history, 1)
+    h.assert_equals(history[1]["end"], 14.5)
+    h.assert_equals(ctx.observer.recorded_secondary_subs()[1]["end"], 9.5)
+    h.assert_equals(ctx.observer.collect_from_current().secondary, "")
+    -- Selecting the corrected history entry now includes the translation in the same primary window.
+    ctx.observer.import_subs { primary[1], history[1] }
+    h.assert_equals(ctx.observer.collect_from_current().secondary, "Translation")
 end
 
 --- Capture detached history, selection, and redraw state before delivering an inert callback.
@@ -385,6 +469,21 @@ local function test_manual_timing_fallback()
     end
 end
 
+--- Extend the recorded event so its end can be distinguished from a manually fixed end.
+local function assert_extended_subtitle_test_window(ctx, position, expected)
+    ctx.properties["sub-end"] = ctx.properties["sub-end"] + 2
+    ctx.observers["sub-text"].callback()
+    local extended_end = expected[2] + 2
+    h.assert_equals(ctx.observer.recorded_subs()[1]["end"], extended_end)
+    local collected = ctx.observer.collect_from_current()
+    if position == "end" then
+        h.assert_equals(collected["end"], expected[2])
+    else
+        h.assert_equals(collected["end"], extended_end)
+    end
+    h.assert_equals(collected["start"], expected[1])
+end
+
 --- Selecting either visible boundary must preserve the adjusted subtitle window used for export.
 local function test_manual_timing_to_visible_subtitle()
     for _, case in ipairs {
@@ -400,6 +499,7 @@ local function test_manual_timing_to_visible_subtitle()
             h.assert_equals(ctx.observer.user_altered(), true)
             h.assert_equals({ collected["start"], collected["end"] }, case.expected)
             h.assert_equals(collected:is_valid(), true)
+            assert_extended_subtitle_test_window(ctx, position, case.expected)
         end
     end
 end
@@ -433,8 +533,11 @@ local function run_tests()
     test_injected_api_observers_and_history()
     test_autocopy_track_fallback_reads()
     test_injected_api_current_collection()
+    test_quick_collection_from_merged_subtitle()
     test_append_subtitle_reads_once()
     test_secondary_end_extension_redraw()
+    test_secondary_end_extension_after_seek()
+    test_imported_secondary_selection_keeps_original_end()
     test_append_subtitle_inert_events()
     test_nuke_spaces_script_policy()
     test_manual_timing_fallback()

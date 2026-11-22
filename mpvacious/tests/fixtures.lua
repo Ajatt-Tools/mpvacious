@@ -960,6 +960,8 @@ function this.make_playback_test_api(options)
     end
     --- Keep each callback as a separate registration, including shared property names.
     api.observe_property = function(name, format, callback)
+        state.registration_counts = state.registration_counts or {}
+        state.registration_counts[callback] = (state.registration_counts[callback] or 0) + 1
         state.observers[callback] = { name = name, format = format }
     end
     --- Remove only the supplied callback so sibling timers remain registered.
