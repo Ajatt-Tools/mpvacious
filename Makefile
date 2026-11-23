@@ -25,8 +25,6 @@ format:
 format-check:
 	bash scripts/format.sh --check
 
-# Share the selected installation layout with standalone and real-mpv directory tests.
-test: export MPV_CONFIG_DIR := $(PREFIX)
 test:
 	bash scripts/run_tests.sh
 

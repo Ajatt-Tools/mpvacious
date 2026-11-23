@@ -622,11 +622,8 @@ make test
 ```
 
 This uses GNU Make and Bash to run the suites under Lua, LuaJIT, and headless mpv.
+The runner links this checkout into a temporary mpv config directory, so no development installation is needed.
 The mpv run must report `[mpvacious] TESTS PASSED` and exit successfully.
-
-If you haven't set up a [development symlink](#development-mode---using-git), run `bash scripts/symlink.sh` once.
-The symlink must point to the checkout you're testing.
-If your mpv config directory is somewhere other than `~/.config/mpv`, run `make test PREFIX=/path/to/mpv-config`.
 
 ### Issues and pull requests
 

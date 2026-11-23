@@ -4,26 +4,10 @@
 
 set -euo pipefail
 
-check_test_symlink() {
-    local installed=$1 checkout=$2
-    if [[ ! -L "$installed" ]]; then
-        printf 'Expected a development symlink at %s.\n' "$installed" >&2
-        return 1
-    fi
-    if [[ ! "$installed" -ef "$checkout" ]]; then
-        printf 'Expected %s to point to %s.\n' "$installed" "$checkout" >&2
-        return 1
-    fi
-    if [[ ! -f "$installed/main.lua" ]]; then
-        printf 'Missing script entry point: %s/main.lua\n' "$installed" >&2
-        return 1
-    fi
-}
-
 run_mpv_tests() {
     local script_path=$1
     MPVACIOUS_TEST=TRUE mpv \
-        --no-config --load-scripts=no --no-msg-color --msg-level=statusline=no \
+        --no-config --config-dir="$MPV_CONFIG_DIR" --load-scripts=no --no-msg-color --msg-level=statusline=no \
         --script="$script_path" --vo=null --ao=null --frames=1 \
         'av://lavfi:testsrc=duration=2:size=320x240:rate=1'
 }
@@ -43,17 +27,18 @@ check_mpv_test_output() {
 }
 
 main() {
-    MPV_CONFIG_DIR=${MPV_CONFIG_DIR:-"$HOME/.config/mpv"}
-    # Keep standalone and mpv paths identical even when PREFIX ends in a slash.
-    export MPV_CONFIG_DIR="${MPV_CONFIG_DIR%/}"
+    # mpvacious finds custom filters and writes missing settings beside its installed script.
+    MPV_CONFIG_DIR=$(mktemp -d "${TMPDIR:-/tmp}/mpvacious-tests.XXXXXXXX")
+    export MPV_CONFIG_DIR
+    trap 'rm -rf -- "$MPV_CONFIG_DIR"' EXIT
+    mkdir -p "$MPV_CONFIG_DIR/scripts" "$MPV_CONFIG_DIR/script-opts"
     local script_path="$MPV_CONFIG_DIR/scripts/mpvacious"
-    check_test_symlink "$script_path" "$PWD/mpvacious"
-
+    ln -s "$PWD/mpvacious" "$script_path"
     # Exercise literal percent signs in tag substitutions in every test runtime.
     export SUBS2SRS_TAGS='literal%1%%100%'
     lua tests/run.lua
     luajit tests/run.lua
-    # Keep the development symlink path so config-directory inference retains the installed layout.
+    # Pass the temporary symlink so mpvacious finds settings inside the test directory.
     run_mpv_tests "$script_path" 2>&1 | check_mpv_test_output
 }
 
