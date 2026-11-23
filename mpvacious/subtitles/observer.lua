@@ -106,10 +106,11 @@ end
 ------------------------------------------------------------
 --- Public
 
---- Create an independent subtitle observer with an optional isolated mpv API.
+--- Create an independent subtitle observer. Options: mp and subprocess (custom autocopy commands).
 local function make_subtitles_observer(components)
     components = components or {}
     local mp_api = components.mp or mp
+    local subprocess = components.subprocess or h.subprocess
     local public = {}
     local private = {}
 
@@ -148,7 +149,7 @@ local function make_subtitles_observer(components)
 
     private.autoclip_method.register_handler("custom_command", function(current_subtitle_lines)
         if not h.is_empty(private.config.autoclip_custom_args) then
-            h.subprocess {
+            subprocess {
                 args = external_command_args(
                     current_subtitle_lines.get_prepared(),
                     private.config.autoclip_custom_args
