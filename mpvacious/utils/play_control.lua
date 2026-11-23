@@ -74,7 +74,7 @@ local function make_play_control(components)
         self.notify("Waiting till next sub...", "info", 10)
     end
 
-    --- Seek between subtitle boundaries, optionally pausing and cancelling the stop timer.
+    --- Seek between subtitle boundaries and cancel the stop timer. Pause if requested.
     function pub.sub_seek(direction, pause)
         h.assert_in(direction, { "backward", "forward" })
         mp_api.commandv("sub_seek", get_mpv_step(direction))

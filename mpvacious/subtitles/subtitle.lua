@@ -19,8 +19,8 @@ local SUBTITLE_FIELD_TYPES = {
     applied_delay = "number",
 }
 
+--- Check the caller's own fields before replacing the metatable. False and zero still count as supplied.
 local function assert_subtitle_fields(o)
-    -- Only the caller's own fields survive replacing its metatable. False and zero still count as supplied.
     for field, expected_type in pairs(SUBTITLE_FIELD_TYPES) do
         local value = rawget(o, field)
         if value ~= nil then
