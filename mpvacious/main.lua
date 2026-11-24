@@ -726,19 +726,16 @@ end
 
 --- Run the requested test suites and propagate their result through mpv's exit status.
 local function pcall_tests()
-    if os.getenv("MPVACIOUS_TEST") == "TRUE" then
-        -- at this point, other tests in submodules should have been finished.
-        local runner = require("tests.suites").new()
-        mp.msg.warn("RUNNING TESTS")
-        local success, err = pcall(runner.run_tests)
-        if not success then
-            mp.msg.error("TESTS FAILED")
-            mp.msg.error(err)
-            mp.commandv("quit", "1")
-        else
-            mp.msg.warn("TESTS PASSED")
-            mp.commandv("quit", "0")
-        end
+    local runner = require("tests.suites").new()
+    mp.msg.warn("RUNNING TESTS")
+    local success, err = pcall(runner.run_tests)
+    if not success then
+        mp.msg.error("TESTS FAILED")
+        mp.msg.error(err)
+        mp.commandv("quit", "1")
+    else
+        mp.msg.warn("TESTS PASSED")
+        mp.commandv("quit", "0")
     end
 end
 
@@ -753,6 +750,11 @@ local main = (function()
             return
         else
             main_executed = true
+        end
+        -- Requesting quit doesn't stop this callback. Return before setting up live services.
+        if os.getenv("MPVACIOUS_TEST") == "TRUE" then
+            pcall_tests()
+            return
         end
         cfg_mgr.init(encoder)
         ankiconnect.init(cfg_mgr)
@@ -770,8 +772,6 @@ local main = (function()
             cfg_mgr = cfg_mgr,
         }
         new_note_checker.init(ankiconnect, menu:with_update { note_exporter.update_notes }, cfg_mgr)
-        pcall_tests()
-
         global_binds_menu:add_global_bindings()
         mp.msg.warn("Press 'a' to open the mpvacious menu.")
         release_checker.init(cfg_mgr)
