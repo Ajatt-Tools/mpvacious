@@ -8,7 +8,9 @@ Subtitle class provides methods for storing and comparing subtitle lines.
 local mp = require("mp")
 local h = require("helpers")
 
-local SAME_EVENT_TIME_TOLERANCE_SECONDS = 0.05
+-- Moving ASS lyrics can repeat the same text in consecutive events.
+-- One frame at 24 or 23.976 fps is about 42 ms. Allow 45 ms to cover that gap with a little margin.
+local SAME_EVENT_TIME_TOLERANCE_SECONDS = 0.045
 
 local SUBTITLE_FIELD_TYPES = {
     text = "string",
@@ -158,22 +160,23 @@ function Subtitle:overlaps_in_time(other)
     return self:overlap_duration(other) > 0
 end
 
---- Return true if this sub and other intersect or merely touch in time.
-function Subtitle:overlaps_or_touches_in_time(other)
-    return self["start"] <= other["end"] and self["end"] >= other["start"]
+--- Return true for overlapping or touching spans. A tolerance also allows gaps up to that many seconds.
+function Subtitle:overlaps_or_touches_in_time(other, tolerance_seconds)
+    tolerance_seconds = tolerance_seconds or 0
+    return self.start <= other["end"] + tolerance_seconds and other.start <= self["end"] + tolerance_seconds
 end
 
--- Same text and overlapping (or touching) in time. Strict: a real gap is a real gap.
--- Forward-only: other must not start before self, so expanding never
--- decreases start and the recorded list stays sorted.
-function Subtitle:can_expand_with(other)
-    return self["text"] == other["text"] and other["start"] >= self["start"] and other["start"] <= self["end"]
+--- Merge matching text across overlaps and short gaps in either arrival order.
+function Subtitle:can_merge_with(other)
+    return self.text == other.text and self:overlaps_or_touches_in_time(other, SAME_EVENT_TIME_TOLERANCE_SECONDS)
 end
 
--- Expand this event's end time to cover other. Start is unchanged (forward expansion).
-function Subtitle:expand_end_time(other)
-    self["end"] = math.max(self["end"], other["end"])
-    return self
+--- Return a clone covering both timing windows without changing either input.
+function Subtitle:merge_with(other)
+    local merged = self:clone()
+    merged["end"] = math.max(self["end"], other["end"])
+    merged["start"] = math.min(self["start"], other["start"])
+    return merged
 end
 
 --- Replace both timing boundaries and return this subtitle for chaining.

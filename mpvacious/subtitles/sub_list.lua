@@ -34,6 +34,32 @@ local function overlaps_enough(sub, window)
         and sub:overlap_duration(window) >= shorter_duration * required_overlap_ratio(shorter_duration)
 end
 
+--- Collect matching indices before removal so a bridging subtitle can join more than one span.
+local function find_overlapping_indices(n_latest_subs, sub)
+    local indices = {}
+    for index, existing in ipairs(n_latest_subs) do
+        if existing:can_merge_with(sub) then
+            table.insert(indices, index)
+        end
+    end
+    return indices
+end
+
+--- Remove from the end so indices still refer to the original recent window.
+local function remove_entries(list, indices, offset)
+    for index = #indices, 1, -1 do
+        table.remove(list, offset + indices[index])
+    end
+end
+
+--- Return the incoming subtitle if unique, or a new span covering it and all matching entries.
+local function merge_overlapping(elements, merged)
+    for _, sub in ipairs(elements) do
+        merged = merged:merge_with(sub)
+    end
+    return merged
+end
+
 --- Create an ordered collection of selected subtitles.
 local function make_sub_list()
     local subs_list = {}
@@ -103,7 +129,7 @@ local function make_sub_list()
     --- Event-level guard and expansion.
     --- The same sub event is offered repeatedly (on every sub change and on every collect call).
     --- Exact duplicates (same text and timing) are skipped.
-    --- An adjacent same-text event (overlapping or touching in time) expands the last recorded sub's end time.
+    --- Same-text events in the recent window merge across overlaps, touching boundaries, or short timing gaps.
     --- Text-overlap cleanup for multiline expansion is intentionally delayed until get_text()/collect_n_subs(),
     --- where the selected output window is known.
     --- Insert a subtitle, skipping duplicate events and expanding adjacent ones.
@@ -112,19 +138,17 @@ local function make_sub_list()
             return false
         end
         local n_latest_subs = h.itable_slice(subs_list, -LOOKUP_WINDOW_SIZE)
-        for _, existing in ipairs(n_latest_subs) do
-            if existing:is_same_event(sub) then
-                return false
-            end
+        local offset = #subs_list - #n_latest_subs
+
+        local overlap_indices = find_overlapping_indices(n_latest_subs, sub)
+        local overlap_elements = h.map(overlap_indices, function(idx) return n_latest_subs[idx] end)
+        local merged_sub = merge_overlapping(overlap_elements, sub)
+        if #overlap_elements == 1 and overlap_elements[1]:is_same_event(merged_sub) then
+            return false
         end
-        -- Expand only the last stored sub.
-        -- The last sub has no successor, so extending its end time cannot break sorted order.
-        local last_sub = subs_list[#subs_list]
-        if last_sub and last_sub:can_expand_with(sub) then
-            last_sub:expand_end_time(sub)
-            return true
-        end
-        table.insert(subs_list, (#subs_list - #n_latest_subs) + h.find_insertion_point(n_latest_subs, sub), sub)
+        remove_entries(subs_list, overlap_indices, offset)
+        remove_entries(n_latest_subs, overlap_indices, 0)
+        table.insert(subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
         return true
     end
 
