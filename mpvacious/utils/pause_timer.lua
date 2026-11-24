@@ -13,25 +13,29 @@ local function make_pause_timer(components)
     components = components or {}
     local mp_api = components.mp or mp
     local pub = {}
-    local stop_time = -1
+    local stop_time
 
     --- Observe playback time until it passes the supplied stop boundary.
     function pub.set_stop_time(time)
         h.assert_type(time, "number")
+        -- Replaying again before the pause only moves the boundary the current observer watches.
+        local was_active = stop_time ~= nil
         stop_time = time
-        mp_api.observe_property("time-pos", "number", pub.check_stop)
+        if not was_active then
+            mp_api.observe_property("time-pos", "number", pub.check_stop)
+        end
     end
 
     --- Cancel this timer's playback observer and discard its stop boundary.
     function pub.stop()
         mp_api.unobserve_property(pub.check_stop)
-        stop_time = -1
+        stop_time = nil
     end
 
     --- Pause playback after crossing the stop boundary and unregister this timer.
     function pub.check_stop(_, time)
         -- mpv can report an unavailable playback property during loading or teardown.
-        if type(time) ~= "number" then
+        if stop_time == nil or type(time) ~= "number" then
             return
         end
         if time > stop_time then
