@@ -71,7 +71,8 @@ local function make_sub_list()
         if position == "start" then
             return self.subs_list[1][position]
         end
-        return self.sub_list[#self.sub_list][position]
+        -- return the pre-computed cached end time.
+        return self.end_time
     end
 
     --- Return collected subtitle text with adjacent boundary lines deduplicated.
@@ -151,6 +152,9 @@ local function make_sub_list()
         remove_entries(self.subs_list, overlap_indices, offset)
         remove_entries(n_latest_subs, overlap_indices, 0)
         table.insert(self.subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
+
+        -- cache maximum end time.
+        self.end_time = math.max(self.end_time, merged_sub["end"])
         return true, merged_sub
     end
 
