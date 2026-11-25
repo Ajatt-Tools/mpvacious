@@ -88,8 +88,8 @@ local function make_sub_list()
     end
 
     --- Collect up to n_subs subtitles starting from start_sub and return them as one Subtitle
-    --- spanning from start_sub's start to the last collected subtitle's end. Collection stops
-    --- early at the first gap of MAX_SUB_GAP_SECONDS or more between consecutive subtitles.
+    --- spanning from start_sub's start to the latest end among the collected subtitles. Collection stops
+    --- early if the next subtitle starts MAX_SUB_GAP_SECONDS or more after that end.
     --- Text is joined by the speech collector, which removes boundary line overlap
     --- between consecutive time-overlapping subtitles.
     function public.collect_n_subs(start_sub, n_subs)
