@@ -62,16 +62,16 @@ end
 
 --- Create an ordered collection of selected subtitles.
 local function make_sub_list()
-    local subs_list = {}
+    local self = { subs_list = {}, end_time = 0 }
     local public = {}
 
     --- Return the start or end time of the selected subtitles.
     function public.get_time(position)
         h.assert_in(position, { "start", "end" })
         if position == "start" then
-            return subs_list[1][position]
+            return self.subs_list[1][position]
         end
-        return subs_list[#subs_list][position]
+        return self.sub_list[#self.sub_list][position]
     end
 
     --- Return collected subtitle text with adjacent boundary lines deduplicated.
@@ -79,7 +79,7 @@ local function make_sub_list()
         -- Dedup applies to every list (primary, secondary), collapsing adjacent
         -- multiline sub expansions into one continuous dialog string.
         local collector = speech_collector.new()
-        for _, sub in ipairs(subs_list) do
+        for _, sub in ipairs(self.subs_list) do
             collector.append_sub(sub)
         end
         return collector.get_all_as_string()
@@ -94,7 +94,7 @@ local function make_sub_list()
         local collector = speech_collector.new()
         local end_sub = start_sub
         local collected_count = 0
-        for _, sub in ipairs(subs_list) do
+        for _, sub in ipairs(self.subs_list) do
             if sub["start"] - end_sub["end"] >= MAX_SUB_GAP_SECONDS then
                 break
             end
@@ -119,7 +119,7 @@ local function make_sub_list()
     --- half of the shorter subtitle. Subtitles shorter than one second must overlap by 75%.
     function public.get_overlapping_text(window)
         local collector = speech_collector.new()
-        for _, sub in ipairs(subs_list) do
+        for _, sub in ipairs(self.subs_list) do
             if overlaps_enough(sub, window) then
                 collector.append_sub(sub)
             end
@@ -139,8 +139,8 @@ local function make_sub_list()
         if sub == nil or h.is_empty(sub.text) then
             return false, nil
         end
-        local n_latest_subs = h.itable_slice(subs_list, -LOOKUP_WINDOW_SIZE)
-        local offset = #subs_list - #n_latest_subs
+        local n_latest_subs = h.itable_slice(self.subs_list, -LOOKUP_WINDOW_SIZE)
+        local offset = #self.subs_list - #n_latest_subs
 
         local overlap_indices = find_overlapping_indices(n_latest_subs, sub)
         local overlap_elements = h.map(overlap_indices, function(idx) return n_latest_subs[idx] end)
@@ -148,9 +148,9 @@ local function make_sub_list()
         if #overlap_elements == 1 and overlap_elements[1]:is_same_event(merged_sub) then
             return false, overlap_elements[1]
         end
-        remove_entries(subs_list, overlap_indices, offset)
+        remove_entries(self.subs_list, overlap_indices, offset)
         remove_entries(n_latest_subs, overlap_indices, 0)
-        table.insert(subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
+        table.insert(self.subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
         return true, merged_sub
     end
 
@@ -158,7 +158,7 @@ local function make_sub_list()
     function public.get_subs_list()
         -- Return a shallow copy so callers can't mutate the internal list.
         local copy = {}
-        for key, value in pairs(subs_list) do
+        for key, value in pairs(self.subs_list) do
             copy[key] = value
         end
         return copy
@@ -166,7 +166,7 @@ local function make_sub_list()
 
     --- Report whether any subtitles have been collected.
     function public.is_empty()
-        return h.is_empty(subs_list)
+        return h.is_empty(self.subs_list)
     end
 
     return public
