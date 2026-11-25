@@ -146,10 +146,16 @@ local function make_sub_list()
 
         local overlap_indices = find_overlapping_indices(n_latest_subs, sub)
         local overlap_elements = h.map(overlap_indices, function(idx) return n_latest_subs[idx] end)
-        local merged_sub = merge_overlapping(overlap_elements, sub)
-        if #overlap_elements == 1 and overlap_elements[1]:is_same_event(merged_sub) then
-            return false, overlap_elements[1]
+        if #overlap_elements == 1 then
+            local stored = overlap_elements[1]
+            -- Check for a duplicate before merging.
+            -- Otherwise a small change to the merged end can look like timing jitter,
+            -- and the stored subtitle ends too early.
+            if sub:is_contained_within(stored) or stored:is_same_event(sub) then
+                return false, stored
+            end
         end
+        local merged_sub = merge_overlapping(overlap_elements, sub)
         remove_entries(self.subs_list, overlap_indices, offset)
         remove_entries(n_latest_subs, overlap_indices, 0)
         table.insert(self.subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)

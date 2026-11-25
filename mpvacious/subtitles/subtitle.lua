@@ -160,6 +160,11 @@ function Subtitle:overlaps_in_time(other)
     return self:overlap_duration(other) > 0
 end
 
+--- Return whether this entire timing span fits inside the other's, including equal boundaries.
+function Subtitle:is_contained_within(other)
+    return other.start <= self.start and self["end"] <= other["end"]
+end
+
 --- Return true for overlapping or touching spans. A tolerance also allows gaps up to that many seconds.
 function Subtitle:overlaps_or_touches_in_time(other, tolerance_seconds)
     tolerance_seconds = tolerance_seconds or 0
