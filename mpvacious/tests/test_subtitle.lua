@@ -107,6 +107,23 @@ local function test_eq_uses_same_event()
     h.assert_equals(subtitle.make_subtitle("A", 0, 2) == subtitle.make_subtitle("A", 3, 4), false)
 end
 
+--- Containment uses exact timings regardless of text, even for extensions smaller than the jitter tolerance.
+local function test_is_contained_within()
+    local outer = subtitle.make_subtitle("Outer", 1, 3)
+    for _, case in ipairs {
+        { 1, 3, true },
+        { 1, 2, true },
+        { 2, 3, true },
+        { 1.5, 2.5, true },
+        { 0.999, 3, false },
+        { 1, 3.001, false },
+        { 3, 4, false },
+    } do
+        local start_time, end_time, expected = h.unpack(case)
+        h.assert_equals(subtitle.make_subtitle("Inner", start_time, end_time):is_contained_within(outer), expected)
+    end
+end
+
 --- Distinguish overlapping, touching, and disjoint subtitle windows.
 local function test_time_overlap()
     local cases = {
@@ -458,6 +475,7 @@ local function run_tests()
     test_eq_uses_same_event()
     test_inclusive_timeline_order()
     test_time_overlap()
+    test_is_contained_within()
     test_duration_and_overlap_duration()
     test_can_merge_with()
     test_merge_with()

@@ -81,6 +81,22 @@ local function test_insert_chains_expansions()
     h.assert_equals(ordered_list[1]["end"], 3)
 end
 
+--- A short subtitle can extend the stored span just enough for the next subtitle to join it.
+local function test_short_extension_connects_subtitles()
+    for _, spans in ipairs {
+        { { 0, 1 }, { 1.001, 1.042 }, { 1.080, 2 } },
+        { { 1, 2 }, { 0.958, 0.999 }, { 0, 0.920 } },
+    } do
+        local subs = sub_list.new()
+        for _, span in ipairs(spans) do
+            h.assert_equals(subs.insert(subtitle.make_subtitle("Line", span[1], span[2])), true)
+        end
+        local stored = subs.get_subs_list()
+        h.assert_equals(#stored, 1)
+        h.assert_equals({ stored[1].start, stored[1]["end"] }, { 0, 2 })
+    end
+end
+
 --- Keep repeated text as distinct events across a real gap.
 local function test_insert_keeps_same_text_event_after_real_gap()
     local subs = sub_list.new()
@@ -116,14 +132,52 @@ local function test_insert_merges_across_intervening_event()
     h.assert_equals({ ordered_list[2].text, ordered_list[2].start, ordered_list[2]["end"] }, { "A", 1, 7 })
     h.assert_equals({ ordered_list[3].text, ordered_list[3].start, ordered_list[3]["end"] }, { "C", 3, 4 })
     assert_subs_sorted(ordered_list)
+    h.assert_equals(subs.get_time("end"), 7)
+    local combined = subs.collect_n_subs(ordered_list[1], 3)
+    h.assert_equals({ combined.start, combined["end"] }, { 0, 7 })
+    local translations = sub_list.new()
+    translations.insert(subtitle.make_subtitle("Translation", 5, 7))
+    h.assert_equals(translations.get_overlapping_text(combined), "Translation")
 end
 
---- Limit duplicate detection to the recent lookup window.
-local function test_insert_uses_recent_lookup_window()
-    local subs = make_numbered_sub_list(0, 29)
-    h.assert_equals(#subs.get_subs_list(), 30)
-    h.assert_equals(subs.insert(subtitle.make_subtitle("Line 29", 29.04, 30.04)), false)
-    h.assert_equals(subs.insert(subtitle.make_subtitle("Line 4", 4.04, 5.04)), true)
+--- Merging several entries keeps the incoming subtitle's fields and leaves all source timings intact.
+local function test_multiple_matches_preserve_source_subtitles()
+    local subs = sub_list.new()
+    local first = subtitle.make_subtitle("Line", 1, 2)
+    local second = subtitle.make_subtitle("Line", 4, 5)
+    subs.insert(first)
+    subs.insert(second)
+    local incoming = subtitle.make_subtitle("Line", 2, 4)
+    incoming.secondary = "Translation"
+    local changed, stored = subs.insert(incoming)
+    h.assert_equals(changed, true)
+    h.assert_equals({ stored.start, stored["end"], stored.secondary }, { 1, 5, "Translation" })
+    h.assert_equals(rawequal(subs.get_subs_list()[1], stored), true)
+    h.assert_equals(
+        { first.start, first["end"], second.start, second["end"], incoming.start, incoming["end"] },
+        { 1, 2, 4, 5, 2, 4 }
+    )
+end
+
+--- Seeking from the end to the beginning and middle reuses and extends the original entries.
+local function test_insert_after_backward_seek()
+    local subs = make_numbered_sub_list(1, 60)
+    h.assert_equals(subs.insert(numbered_sub(0)), true)
+    local before = subs.get_subs_list()
+    h.assert_equals(before[1].start, 0)
+    local changed, stored = subs.insert(numbered_sub(1))
+    h.assert_equals(changed, false)
+    h.assert_equals(rawequal(stored, before[2]), true)
+
+    local extended, merged = subs.insert(subtitle.make_subtitle("Line 30", 31, 31.5))
+    h.assert_equals(extended, true)
+    h.assert_equals({ merged.start, merged["end"] }, { 30, 31.5 })
+    local after = subs.get_subs_list()
+    h.assert_equals(#after, 61)
+    h.assert_equals(rawequal(after[31], merged), true)
+    h.assert_equals(rawequal(after[30], before[30]), true)
+    h.assert_equals(rawequal(after[32], before[32]), true)
+    assert_subs_sorted(after)
 end
 
 --- Keep events sorted when inserting between existing subtitles.
@@ -143,6 +197,16 @@ local function test_get_time_returns_boundary_times()
     local subs = make_two_line_subs()
     h.assert_equals(subs.get_time("start"), 0)
     h.assert_equals(subs.get_time("end"), 5)
+end
+
+--- Initialize the cached end from the first subtitle even when all adjusted timestamps are negative.
+local function test_negative_selection_end()
+    local subs = sub_list.new()
+    subs.insert(subtitle.make_subtitle("First", -6, -3))
+    h.assert_equals(subs.get_time("end"), -3)
+    subs.insert(subtitle.make_subtitle("First", -3, -2))
+    subs.insert(subtitle.make_subtitle("Nested", -4, -3))
+    h.assert_equals(subs.get_time("end"), -2)
 end
 
 --- Prevent clients from mutating the internal subtitle list.
@@ -233,6 +297,19 @@ local function test_collect_n_subs_covered_line()
     h.assert_equals(combined["end"], 3)
 end
 
+--- Measure the gap from the furthest collected end, not the end of a nested subtitle.
+local function test_collect_n_subs_gap_after_nested_event()
+    for _, case in ipairs { { start = 26, expected_end = 27 }, { start = 27, expected_end = 7 } } do
+        local subs = sub_list.new()
+        local first = subtitle.make_subtitle("First", 0, 7)
+        subs.insert(first)
+        subs.insert(subtitle.make_subtitle("Nested", 3, 4))
+        subs.insert(subtitle.make_subtitle("Next", case.start, case.start + 1))
+        h.assert_equals(subs.collect_n_subs(first, 2)["end"], 7)
+        h.assert_equals(subs.collect_n_subs(first, 3)["end"], case.expected_end)
+    end
+end
+
 --- Build overlap scenarios at ordinary and short-subtitle timing thresholds.
 local function make_overlap_thresholds_cases()
     return {
@@ -290,17 +367,21 @@ local function run_tests()
     test_insert_rejects_duplicate_event()
     test_insert_expands_touching_same_text_event()
     test_insert_chains_expansions()
+    test_short_extension_connects_subtitles()
     test_insert_keeps_same_text_event_after_real_gap()
     test_insert_merges_subtitles_in_reverse_order()
     test_insert_merges_across_intervening_event()
-    test_insert_uses_recent_lookup_window()
+    test_multiple_matches_preserve_source_subtitles()
+    test_insert_after_backward_seek()
     test_insert_preserves_sorted_order()
     test_get_time_returns_boundary_times()
+    test_negative_selection_end()
     test_get_subs_list_returns_array_copy()
     test_get_text()
     test_collect_n_subs_limit()
     test_collect_n_subs_repeated_lines()
     test_collect_n_subs_covered_line()
+    test_collect_n_subs_gap_after_nested_event()
     test_overlap_thresholds()
     test_get_overlapping_text_formats_matches()
     test_get_overlapping_text_filters_timing_noise()
