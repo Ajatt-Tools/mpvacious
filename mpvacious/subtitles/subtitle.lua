@@ -8,7 +8,7 @@ Subtitle class provides methods for storing and comparing subtitle lines.
 local mp = require("mp")
 local h = require("helpers")
 
--- Moving ASS lyrics can repeat the same text in consecutive events.
+-- An ASS subtitle that changes position can repeat the same text in consecutive events.
 -- One frame at 24 or 23.976 fps is about 42 ms. Allow 45 ms to cover that gap with a little margin.
 local SAME_EVENT_TIME_TOLERANCE_SECONDS = 0.045
 

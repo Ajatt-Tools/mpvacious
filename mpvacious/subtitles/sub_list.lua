@@ -134,9 +134,10 @@ local function make_sub_list()
     --- Text-overlap cleanup for multiline expansion is intentionally delayed until get_text()/collect_n_subs(),
     --- where the selected output window is known.
     --- Insert a subtitle, skipping duplicate events and expanding adjacent ones.
+    --- Return whether the list changed and the stored event, or false and nil for an absent or empty event.
     function public.insert(sub)
         if sub == nil or h.is_empty(sub.text) then
-            return false
+            return false, nil
         end
         local n_latest_subs = h.itable_slice(subs_list, -LOOKUP_WINDOW_SIZE)
         local offset = #subs_list - #n_latest_subs
@@ -145,12 +146,12 @@ local function make_sub_list()
         local overlap_elements = h.map(overlap_indices, function(idx) return n_latest_subs[idx] end)
         local merged_sub = merge_overlapping(overlap_elements, sub)
         if #overlap_elements == 1 and overlap_elements[1]:is_same_event(merged_sub) then
-            return false
+            return false, overlap_elements[1]
         end
         remove_entries(subs_list, overlap_indices, offset)
         remove_entries(n_latest_subs, overlap_indices, 0)
         table.insert(subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
-        return true
+        return true, merged_sub
     end
 
     --- Return a detached list of the collected subtitle objects.
