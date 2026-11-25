@@ -98,7 +98,8 @@ local function make_sub_list()
             if sub["start"] - end_sub["end"] >= MAX_SUB_GAP_SECONDS then
                 break
             end
-            if not (sub < start_sub) and collected_count < n_subs then
+            -- this subtitle should come later than the start subtitle.
+            if start_sub <= sub and collected_count < n_subs then
                 collector.append_sub(sub)
                 end_sub = sub
                 collected_count = collected_count + 1

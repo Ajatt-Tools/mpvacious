@@ -200,6 +200,11 @@ Subtitle.__lt = function(lhs, rhs)
     end
 end
 
+--- Use the same start-time ordering and end-time tie-breaker as <.
+Subtitle.__le = function(lhs, rhs)
+    return not (rhs < lhs)
+end
+
 return {
     Subtitle = Subtitle,
     get_effective_delay = get_effective_delay,
