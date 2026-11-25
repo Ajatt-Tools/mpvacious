@@ -62,12 +62,13 @@ end
 
 --- Create an ordered collection of selected subtitles.
 local function make_sub_list()
-    local self = { subs_list = {}, end_time = 0 }
+    local self = { subs_list = {}, end_time = nil }
     local public = {}
 
     --- Return the start or end time of the selected subtitles.
     function public.get_time(position)
         h.assert_in(position, { "start", "end" })
+        h.assert_equals(public.is_empty(), false)
         if position == "start" then
             return self.subs_list[1][position]
         end
@@ -154,7 +155,7 @@ local function make_sub_list()
         table.insert(self.subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
 
         -- cache maximum end time.
-        self.end_time = math.max(self.end_time, merged_sub["end"])
+        self.end_time = math.max(self.end_time or merged_sub["end"], merged_sub["end"])
         return true, merged_sub
     end
 
