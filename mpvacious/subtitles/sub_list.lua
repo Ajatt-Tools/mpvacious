@@ -93,20 +93,20 @@ local function make_sub_list()
     --- between consecutive time-overlapping subtitles.
     function public.collect_n_subs(start_sub, n_subs)
         local collector = speech_collector.new()
-        local end_sub = start_sub
+        local end_time = start_sub["end"]
         local collected_count = 0
         for _, sub in ipairs(self.subs_list) do
-            if sub["start"] - end_sub["end"] >= MAX_SUB_GAP_SECONDS then
+            if sub["start"] - end_time >= MAX_SUB_GAP_SECONDS then
                 break
             end
             -- this subtitle should come later than the start subtitle.
             if start_sub <= sub and collected_count < n_subs then
                 collector.append_sub(sub)
-                end_sub = sub
+                end_time = math.max(sub["end"], end_time)
                 collected_count = collected_count + 1
             end
         end
-        return subtitle.make_subtitle(collector.get_all_as_string(), start_sub["start"], end_sub["end"])
+        return subtitle.make_subtitle(collector.get_all_as_string(), start_sub["start"], end_time)
     end
 
     --- Return the text of all subs overlapping the given time window, as one line.
