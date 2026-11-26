@@ -186,8 +186,8 @@ local function make_subtitles_observer(components)
         if not private.append_dialogue or not current_secondary then
             return
         end
-        -- History can extend an event's end in place. Give the selection its own copy so it notices the extension.
-        if private.secondary_dialogs.insert(current_secondary:clone()) then
+        -- Each list replaces its own entry when the subtitle is extended.
+        if private.secondary_dialogs.insert(current_secondary) then
             private.menu:update()
         end
     end
