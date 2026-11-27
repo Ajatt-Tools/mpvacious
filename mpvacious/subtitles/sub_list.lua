@@ -52,11 +52,16 @@ local function remove_entries(list, indices)
 end
 
 --- Return the incoming subtitle if unique, or a new span covering it and all matching entries.
-local function merge_overlapping(elements, merged)
-    for _, sub in ipairs(elements) do
-        merged = merged:merge_with(sub)
+local function merge_overlapping(elements, sub)
+    if #elements == 0 then
+        return sub
     end
-    return merged
+    local start_time, end_time = sub.start, sub["end"]
+    for _, existing in ipairs(elements) do
+        start_time = math.min(start_time, existing.start)
+        end_time = math.max(end_time, existing["end"])
+    end
+    return sub:clone():set_timings(start_time, end_time)
 end
 
 --- Create an ordered collection of selected subtitles.
