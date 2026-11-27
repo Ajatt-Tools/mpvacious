@@ -514,7 +514,7 @@ function this.repr(value)
     if type(value) == "table" then
         return utils.format_json(value)
     else
-        return value
+        return tostring(value)
     end
 end
 
