@@ -454,7 +454,7 @@ local function test_shallow_copy()
 end
 
 --- Provide a linear reference implementation for insertion-point tests.
-local function find_insertion_point_linear(list, new)
+local function test_upper_bound_linear(list, new)
     for idx, value in ipairs(list) do
         if new < value then
             return idx
@@ -477,11 +477,11 @@ local function make_insertion_cases()
 end
 
 --- Compare insertion points with expected indices and the linear reference.
-local function test_find_insertion_point()
+local function test_upper_bound()
     for _, case in ipairs(make_insertion_cases()) do
         local list, new_value, expected = h.unpack(case)
-        local r1 = find_insertion_point_linear(list, new_value)
-        local r2 = h.find_insertion_point(list, new_value)
+        local r1 = test_upper_bound_linear(list, new_value)
+        local r2 = h.upper_bound(list, new_value)
         h.assert_equals(r1, r2)
         h.assert_equals(r2, expected)
     end
@@ -732,18 +732,20 @@ end
 
 --- Rejected membership reports the caller and both values, including nil and empty allowed sets.
 local function test_assert_in_rejects_nonmembers()
+    local with_callback = { callback = h.noop }
     for _, case in ipairs {
-        { value = "middle", allowed = { "start", "end" } },
-        { value = "", allowed = { "start", "end" } },
-        { allowed = { "start", "end" } },
-        { value = false, allowed = { "start", "end" } },
-        { value = "start", allowed = {} },
-        { allowed = {} },
+        { value = "middle", allowed = { "start", "end" }, display = "middle" },
+        { value = "", allowed = { "start", "end" }, display = "" },
+        { allowed = { "start", "end" }, display = "nil" },
+        { value = false, allowed = { "start", "end" }, display = "false" },
+        { value = "start", allowed = {}, display = "start" },
+        { allowed = {}, display = "nil" },
+        { value = with_callback, allowed = { "start", "end" }, display = tostring(with_callback) },
     } do
         local original = h.shallow_copy(case.allowed)
         local success, message = pcall(function() h.assert_in(case.value, case.allowed) end)
         h.assert_equals(success, false)
-        local expected = string.format("Expected one of %s, got %s", h.repr(case.allowed), h.repr(case.value))
+        local expected = string.format("Expected one of %s, got %s", h.repr(case.allowed), case.display)
         h.assert_equals(h.is_substr(message, expected), true)
         h.assert_equals(message:match("test_helpers%.lua:%d+: Expected one of ") ~= nil, true)
         h.assert_equals(case.allowed, original)
@@ -927,15 +929,16 @@ end
 --- Find an upper-bound position in descending order, including both ends and equal-value runs.
 local function test_insertion_custom_comparator()
     for _, case in ipairs {
-        { list = { 9, 7, 7, 3 }, value = 10, expected = 1 },
-        { list = { 9, 7, 7, 3 }, value = 8, expected = 2 },
-        { list = { 9, 7, 7, 3 }, value = 7, expected = 4 },
-        { list = { 9, 7, 7, 3 }, value = 3, expected = 5 },
-        { list = { 9, 7, 7, 3 }, value = 0, expected = 5 },
-        { list = {}, value = 7, expected = 1 },
+        { list = { 9, 7, 7, 3 }, value = 10, lower = 1, upper = 1 },
+        { list = { 9, 7, 7, 3 }, value = 8, lower = 2, upper = 2 },
+        { list = { 9, 7, 7, 3 }, value = 7, lower = 2, upper = 4 },
+        { list = { 9, 7, 7, 3 }, value = 3, lower = 4, upper = 5 },
+        { list = { 9, 7, 7, 3 }, value = 0, lower = 5, upper = 5 },
+        { list = {}, value = 7, lower = 1, upper = 1 },
     } do
         local original = h.deep_copy(case.list)
-        h.assert_equals(h.find_insertion_point(case.list, case.value, compare_descending_test_values), case.expected)
+        h.assert_equals(h.lower_bound(case.list, case.value, compare_descending_test_values), case.lower)
+        h.assert_equals(h.upper_bound(case.list, case.value, compare_descending_test_values), case.upper)
         h.assert_equals(case.list, original)
     end
 end
@@ -945,7 +948,8 @@ local function test_insertion_equivalent_records()
     local records = make_ranked_comparator_test_records("existing", { 1, 2, 2, 4 })
     local value = { rank = 2, label = "new" }
     local original = h.deep_copy { records, value }
-    h.assert_equals(h.find_insertion_point(records, value, compare_test_record_ranks), 4)
+    h.assert_equals(h.lower_bound(records, value, compare_test_record_ranks), 2)
+    h.assert_equals(h.upper_bound(records, value, compare_test_record_ranks), 4)
     h.assert_equals({ records, value }, original)
 end
 
@@ -983,7 +987,7 @@ local function run_tests()
     test_equal_table_values()
     test_is_non_empty_str()
     test_shallow_copy()
-    test_find_insertion_point()
+    test_upper_bound()
     test_adjacent_items()
     test_islice()
     test_dirs()

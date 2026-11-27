@@ -350,7 +350,8 @@ end
 local function test_sorted_helper_comparator_types()
     for _, callback in ipairs {
         function(value) return h.join_two_sorted_lists({}, {}, value) end,
-        function(value) return h.find_insertion_point({}, 1, value) end,
+        function(value) return h.lower_bound({}, 1, value) end,
+        function(value) return h.upper_bound({}, 1, value) end,
     } do
         for _, case in ipairs(make_wrong_type_argument_test_cases("function")) do
             if case.value ~= nil then
@@ -359,19 +360,16 @@ local function test_sorted_helper_comparator_types()
         end
     end
     h.assert_equals(h.join_two_sorted_lists({}, {}, nil), {})
-    h.assert_equals(h.find_insertion_point({}, 1, nil), 1)
+    h.assert_equals(h.lower_bound({}, 1, nil), 1)
+    h.assert_equals(h.upper_bound({}, 1, nil), 1)
 end
 
 --- Reject invalid lookup lists before binary search inspects their length or elements.
 local function test_insertion_list_types()
     for _, case in ipairs(make_wrong_type_argument_test_cases("table")) do
-        assert_type_argument_test_rejected(
-            function(value)
-                return h.find_insertion_point(value, 1)
-            end,
-            case.value,
-            "table"
-        )
+        for _, bound in ipairs { h.lower_bound, h.upper_bound } do
+            assert_type_argument_test_rejected(function(value) return bound(value, 1) end, case.value, "table")
+        end
     end
 end
 

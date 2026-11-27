@@ -173,16 +173,6 @@ local function test_can_merge_with()
     end
 end
 
---- Merging returns a new span and leaves both source subtitles unchanged.
-local function test_merge_with()
-    local first, second = subtitle.make_subtitle("A", 1, 2), subtitle.make_subtitle("A", 2.042, 3)
-    for _, merged in ipairs { first:merge_with(second), second:merge_with(first) } do
-        h.assert_equals({ merged.text, merged.start, merged["end"] }, { "A", 1, 3 })
-        h.assert_equals(rawequal(merged, first) or rawequal(merged, second), false)
-    end
-    h.assert_equals({ first.start, first["end"], second.start, second["end"] }, { 1, 2, 2.042, 3 })
-end
-
 --- Replace clone timings without changing the source and retain chainable subtitle methods.
 local function test_set_timings()
     for _, case in ipairs { { start_time = 0, end_time = 0 }, { start_time = 2.5, end_time = 7.5 } } do
@@ -478,7 +468,6 @@ local function run_tests()
     test_is_contained_within()
     test_duration_and_overlap_duration()
     test_can_merge_with()
-    test_merge_with()
     test_set_timings()
     test_set_timings_rejects_invalid_types_atomically()
     test_delay_records_applied_offset()

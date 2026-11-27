@@ -133,7 +133,7 @@ local function test_insert_merges_across_intervening_event()
     h.assert_equals({ ordered_list[3].text, ordered_list[3].start, ordered_list[3]["end"] }, { "C", 3, 4 })
     assert_subs_sorted(ordered_list)
     h.assert_equals(subs.get_time("end"), 7)
-    local combined = subs.collect_n_subs(ordered_list[1], 3)
+    local combined = subs.collect_n_subs(1, 3)
     h.assert_equals({ combined.start, combined["end"] }, { 0, 7 })
     local translations = sub_list.new()
     translations.insert(subtitle.make_subtitle("Translation", 5, 7))
@@ -149,10 +149,10 @@ local function test_multiple_matches_preserve_source_subtitles()
     subs.insert(second)
     local incoming = subtitle.make_subtitle("Line", 2, 4)
     incoming.secondary = "Translation"
-    local changed, stored = subs.insert(incoming)
-    h.assert_equals(changed, true)
+    local changed, index = subs.insert(incoming)
+    h.assert_equals({ changed, index }, { true, 1 })
+    local stored = subs.get_subs_list()[index]
     h.assert_equals({ stored.start, stored["end"], stored.secondary }, { 1, 5, "Translation" })
-    h.assert_equals(rawequal(subs.get_subs_list()[1], stored), true)
     h.assert_equals(
         { first.start, first["end"], second.start, second["end"], incoming.start, incoming["end"] },
         { 1, 2, 4, 5, 2, 4 }
@@ -165,16 +165,16 @@ local function test_insert_after_backward_seek()
     h.assert_equals(subs.insert(numbered_sub(0)), true)
     local before = subs.get_subs_list()
     h.assert_equals(before[1].start, 0)
-    local changed, stored = subs.insert(numbered_sub(1))
-    h.assert_equals(changed, false)
-    h.assert_equals(rawequal(stored, before[2]), true)
+    local changed, index = subs.insert(numbered_sub(1))
+    h.assert_equals({ changed, index }, { false, 2 })
+    h.assert_equals(rawequal(subs.get_subs_list()[index], before[2]), true)
 
-    local extended, merged = subs.insert(subtitle.make_subtitle("Line 30", 31, 31.5))
-    h.assert_equals(extended, true)
-    h.assert_equals({ merged.start, merged["end"] }, { 30, 31.5 })
+    local extended, merged_index = subs.insert(subtitle.make_subtitle("Line 30", 31, 31.5))
+    h.assert_equals({ extended, merged_index }, { true, 31 })
     local after = subs.get_subs_list()
+    local merged = after[merged_index]
+    h.assert_equals({ merged.start, merged["end"] }, { 30, 31.5 })
     h.assert_equals(#after, 61)
-    h.assert_equals(rawequal(after[31], merged), true)
     h.assert_equals(rawequal(after[30], before[30]), true)
     h.assert_equals(rawequal(after[32], before[32]), true)
     assert_subs_sorted(after)
@@ -263,13 +263,31 @@ local function test_collect_n_subs_limit()
     local subs = sub_list.new()
     subs.insert(first)
     subs.insert(subtitle.make_subtitle("First line\nSecond line", 1, 3))
-    h.assert_equals(subs.collect_n_subs(first, 2).text, "First line\nSecond line")
+    h.assert_equals(subs.collect_n_subs(1, 2).text, "First line\nSecond line")
 
     local limited_subs = sub_list.new()
     limited_subs.insert(subtitle.make_subtitle("First line", 0, 2))
     limited_subs.insert(subtitle.make_subtitle("First line\nSecond line", 1, 3))
     limited_subs.insert(subtitle.make_subtitle("Second line\nThird line", 2, 4))
-    h.assert_equals(limited_subs.collect_n_subs(first, 2).text, "First line\nSecond line")
+    h.assert_equals(limited_subs.collect_n_subs(1, 2).text, "First line\nSecond line")
+end
+
+--- Start at the stored line when a different subtitle has the same merged timings.
+local function test_collect_from_stored_subtitle_with_equal_timings()
+    local subs = sub_list.new()
+    subs.insert(subtitle.make_subtitle("Earlier", 0, 2))
+    subs.insert(subtitle.make_subtitle("Visible", 0, 1))
+    local _, visible = subs.insert(subtitle.make_subtitle("Visible", 1.042, 2))
+    subs.insert(subtitle.make_subtitle("Next", 3, 4))
+    local _, earlier = subs.insert(subtitle.make_subtitle("Earlier", 0, 2))
+    for _, case in ipairs {
+        { start = visible, count = 1, text = "Visible", finish = 2 },
+        { start = visible, count = 2, text = "Visible\nNext", finish = 4 },
+        { start = earlier, count = 1, text = "Earlier", finish = 2 },
+    } do
+        local collected = subs.collect_n_subs(case.start, case.count)
+        h.assert_equals({ collected.text, collected.start, collected["end"] }, { case.text, 0, case.finish })
+    end
 end
 
 --- Preserve non-adjacent repeated lines while collecting subtitles.
@@ -279,7 +297,7 @@ local function test_collect_n_subs_repeated_lines()
     repeated_subs.insert(subtitle.make_subtitle("Yes", 0, 1))
     repeated_subs.insert(subtitle.make_subtitle("No", 1, 2))
     repeated_subs.insert(subtitle.make_subtitle("Yes\nAgain", 2, 3))
-    h.assert_equals(repeated_subs.collect_n_subs(repeated_subs.get_subs_list()[1], 3).text, "Yes\nNo\nYes\nAgain")
+    h.assert_equals(repeated_subs.collect_n_subs(1, 3).text, "Yes\nNo\nYes\nAgain")
 end
 
 --- Count a covered subtitle even when it contributes no new text.
@@ -291,7 +309,7 @@ local function test_collect_n_subs_covered_line()
     covered_subs.insert(container)
     covered_subs.insert(subtitle.make_subtitle("B", 1, 3))
     covered_subs.insert(subtitle.make_subtitle("C", 2, 4))
-    local combined = covered_subs.collect_n_subs(container, 2)
+    local combined = covered_subs.collect_n_subs(1, 2)
     h.assert_equals(combined["text"], "A\nB")
     h.assert_equals(combined["start"], 0)
     h.assert_equals(combined["end"], 3)
@@ -305,8 +323,8 @@ local function test_collect_n_subs_gap_after_nested_event()
         subs.insert(first)
         subs.insert(subtitle.make_subtitle("Nested", 3, 4))
         subs.insert(subtitle.make_subtitle("Next", case.start, case.start + 1))
-        h.assert_equals(subs.collect_n_subs(first, 2)["end"], 7)
-        h.assert_equals(subs.collect_n_subs(first, 3)["end"], case.expected_end)
+        h.assert_equals(subs.collect_n_subs(1, 2)["end"], 7)
+        h.assert_equals(subs.collect_n_subs(1, 3)["end"], case.expected_end)
     end
 end
 
@@ -379,6 +397,7 @@ local function run_tests()
     test_get_subs_list_returns_array_copy()
     test_get_text()
     test_collect_n_subs_limit()
+    test_collect_from_stored_subtitle_with_equal_timings()
     test_collect_n_subs_repeated_lines()
     test_collect_n_subs_covered_line()
     test_collect_n_subs_gap_after_nested_event()

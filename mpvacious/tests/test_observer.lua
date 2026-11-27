@@ -191,6 +191,8 @@ local function test_quick_collection_from_merged_subtitle()
     for _, with_next in ipairs { false, true } do
         local ctx = make_append_subtitle_test_context(false)
         ctx.properties["sub-delay"], ctx.properties["audio-delay"] = 0, 0
+        ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Earlier", 0, 2
+        ctx.observers["sub-text"].callback()
         ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Line", 0, 1
         ctx.observers["sub-text"].callback()
         if with_next then
@@ -469,10 +471,33 @@ local function test_manual_timing_fallback()
     end
 end
 
+--- A longer primary line updates the recorded end without sending its text to the clipboard command twice.
+local function test_primary_end_change_does_not_repeat_autocopy()
+    local properties = make_observer_api_test_properties()
+    local api, observers = fixtures.make_subtitle_observer_test_api(properties)
+    local commands = {}
+    local observer = subtitles_observer.new {
+        mp = api,
+        subprocess = function(request) table.insert(commands, request.args) end,
+    }
+    observer.init(
+        fixtures.make_subtitle_observer_test_menu { update_count = 0 },
+        fixtures.make_config_manager(AUTOCOPY_FALLBACK_TEST_CONFIG)
+    )
+    observer.set_to_current_sub()
+    observer.toggle_autocopy()
+    h.assert_equals(#commands, 1)
+    properties["sub-end"] = 14
+    h.assert_equals(observers["sub-end"].format, "number")
+    observers["sub-end"].callback()
+    h.assert_equals(observer.collect_from_current()["end"], 15.5)
+    h.assert_equals(#commands, 1)
+end
+
 --- Extend the recorded event so its end can be distinguished from a manually fixed end.
 local function assert_extended_subtitle_test_window(ctx, position, expected)
     ctx.properties["sub-end"] = ctx.properties["sub-end"] + 2
-    ctx.observers["sub-text"].callback()
+    ctx.observers["sub-end"].callback()
     local extended_end = expected[2] + 2
     h.assert_equals(ctx.observer.recorded_subs()[1]["end"], extended_end)
     local collected = ctx.observer.collect_from_current()
@@ -543,6 +568,7 @@ local function run_tests()
     test_manual_timing_fallback()
     test_menu_timing_display()
     test_manual_timing_to_visible_subtitle()
+    test_primary_end_change_does_not_repeat_autocopy()
     test_default_nuke_spaces_policy()
 end
 
