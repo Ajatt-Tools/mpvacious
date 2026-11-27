@@ -8,7 +8,6 @@ Subtitle list remembers selected subtitle lines.
 local h = require("helpers")
 local subtitle = require("subtitles.subtitle")
 local speech_collector = require("subtitles.collector")
-local LOOKUP_WINDOW_SIZE = 25 -- how many recent subs to scan for duplicate events
 local MAX_SUB_GAP_SECONDS = 20 -- stop joining lines separated by a longer gap
 local SHORT_SUB_SECONDS = 1
 local MIN_SUB_OVERLAP_RATIO = 0.5
@@ -35,9 +34,9 @@ local function overlaps_enough(sub, window)
 end
 
 --- Collect matching indices before removal so a bridging subtitle can join more than one span.
-local function find_overlapping_indices(n_latest_subs, sub)
+local function find_overlapping_indices(subs_list, sub)
     local indices = {}
-    for index, existing in ipairs(n_latest_subs) do
+    for index, existing in ipairs(subs_list) do
         if existing:can_merge_with(sub) then
             table.insert(indices, index)
         end
@@ -45,10 +44,10 @@ local function find_overlapping_indices(n_latest_subs, sub)
     return indices
 end
 
---- Remove from the end so indices still refer to the original recent window.
-local function remove_entries(list, indices, offset)
+--- Remove from the end so earlier indices stay valid.
+local function remove_entries(list, indices)
     for index = #indices, 1, -1 do
-        table.remove(list, offset + indices[index])
+        table.remove(list, indices[index])
     end
 end
 
@@ -132,7 +131,7 @@ local function make_sub_list()
     --- Event-level guard and expansion.
     --- The same sub event is offered repeatedly (on every sub change and on every collect call).
     --- Exact duplicates (same text and timing) are skipped.
-    --- Same-text events in the recent window merge across overlaps, touching boundaries, or short timing gaps.
+    --- A backward seek can revisit any same-text event that overlaps, touches, or falls within a short timing gap.
     --- Text-overlap cleanup for multiline expansion is intentionally delayed until get_text()/collect_n_subs(),
     --- where the selected output window is known.
     --- Insert a subtitle, skipping duplicate events and expanding adjacent ones.
@@ -141,11 +140,8 @@ local function make_sub_list()
         if sub == nil or h.is_empty(sub.text) then
             return false, nil
         end
-        local n_latest_subs = h.itable_slice(self.subs_list, -LOOKUP_WINDOW_SIZE)
-        local offset = #self.subs_list - #n_latest_subs
-
-        local overlap_indices = find_overlapping_indices(n_latest_subs, sub)
-        local overlap_elements = h.map(overlap_indices, function(idx) return n_latest_subs[idx] end)
+        local overlap_indices = find_overlapping_indices(self.subs_list, sub)
+        local overlap_elements = h.map(overlap_indices, function(idx) return self.subs_list[idx] end)
         if #overlap_elements == 1 then
             local stored = overlap_elements[1]
             -- Check for a duplicate before merging.
@@ -156,9 +152,8 @@ local function make_sub_list()
             end
         end
         local merged_sub = merge_overlapping(overlap_elements, sub)
-        remove_entries(self.subs_list, overlap_indices, offset)
-        remove_entries(n_latest_subs, overlap_indices, 0)
-        table.insert(self.subs_list, offset + h.find_insertion_point(n_latest_subs, merged_sub), merged_sub)
+        remove_entries(self.subs_list, overlap_indices)
+        table.insert(self.subs_list, h.find_insertion_point(self.subs_list, merged_sub), merged_sub)
 
         -- cache maximum end time.
         self.end_time = math.max(self.end_time or merged_sub["end"], merged_sub["end"])
