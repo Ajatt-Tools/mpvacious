@@ -176,14 +176,6 @@ function Subtitle:can_merge_with(other)
     return self.text == other.text and self:overlaps_or_touches_in_time(other, SAME_EVENT_TIME_TOLERANCE_SECONDS)
 end
 
---- Return a clone covering both timing windows without changing either input.
-function Subtitle:merge_with(other)
-    local merged = self:clone()
-    merged["end"] = math.max(self["end"], other["end"])
-    merged["start"] = math.min(self["start"], other["start"])
-    return merged
-end
-
 --- Replace both timing boundaries and return this subtitle for chaining.
 function Subtitle:set_timings(start_time, end_time)
     h.assert_type(start_time, "number")
