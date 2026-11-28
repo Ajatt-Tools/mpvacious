@@ -738,25 +738,43 @@ function this.maybe_require(module_name)
     return loaded_module
 end
 
---- Return the insertion index after equal values using binary search.
---- The list must be sorted using the supplied strict ordering, or operator < by default.
-function this.find_insertion_point(list, new, less_than)
-    if less_than == nil then
-        less_than = default_less_than
-    end
+--- Given a true prefix followed by a false suffix, return the first false index or one past the end.
+--- https://en.cppreference.com/cpp/algorithm/partition_point
+local function partition_point(list, predicate)
     this.assert_type(list, "table")
-    this.assert_type(less_than, "function")
+    this.assert_type(predicate, "function")
     local low = 1
     local high = #list + 1
     while low < high do
         local mid = math.floor((low + high) / 2)
-        if less_than(new, list[mid]) then
-            high = mid
-        else
+        if predicate(list[mid]) then
             low = mid + 1
+        else
+            high = mid
         end
     end
     return low
+end
+
+--- Resolve the list's strict ordering even when an empty list needs no comparisons.
+local function sorted_list_order(less_than)
+    if less_than == nil then
+        return default_less_than
+    end
+    this.assert_type(less_than, "function")
+    return less_than
+end
+
+--- In a list sorted by less_than (default: <), return the first index not before value, or one past the end.
+function this.lower_bound(list, value, less_than)
+    less_than = sorted_list_order(less_than)
+    return partition_point(list, function(item) return less_than(item, value) end)
+end
+
+--- In a list sorted by less_than (default: <), return the first index after value, or one past the end.
+function this.upper_bound(list, value, less_than)
+    less_than = sorted_list_order(less_than)
+    return partition_point(list, function(item) return not less_than(value, item) end)
 end
 
 function this.adjacent_items(list, index, before_count, after_count)
