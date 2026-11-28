@@ -198,10 +198,6 @@ local function make_subtitles_observer(components)
         append_secondary_sub()
     end
 
-    local function handle_secondary_sub()
-        append_secondary_sub()
-    end
-
     --- Send the current subtitle lines to the active autocopy method when autocopy is on.
     local function copy_primary_sub()
         if private.autoclip_enabled then
@@ -479,9 +475,9 @@ local function make_subtitles_observer(components)
         private.autoclip_method.set(private.config.autoclip_method)
 
         mp_api.observe_property("sub-text", "string", handle_primary_sub)
-        mp_api.observe_property("secondary-sub-text", "string", handle_secondary_sub)
+        mp_api.observe_property("secondary-sub-text", "string", append_secondary_sub)
         -- A translation can stay on screen longer without its text changing.
-        mp_api.observe_property("secondary-sub-end", "number", handle_secondary_sub)
+        mp_api.observe_property("secondary-sub-end", "number", append_secondary_sub)
     end
 
     return public
