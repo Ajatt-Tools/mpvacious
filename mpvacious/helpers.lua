@@ -510,12 +510,16 @@ function this.file_exists(filepath)
     return false
 end
 
+--- Format tables as JSON when possible, or use their Lua representation for diagnostics.
 function this.repr(value)
     if type(value) == "table" then
-        return utils.format_json(value)
-    else
-        return tostring(value)
+        -- Tables containing callbacks cannot be encoded as JSON.
+        local success, json = pcall(utils.format_json, value)
+        if success and type(json) == "string" then
+            return json
+        end
     end
+    return tostring(value)
 end
 
 --- Compare test values structurally, independent of JSON object-key order.
