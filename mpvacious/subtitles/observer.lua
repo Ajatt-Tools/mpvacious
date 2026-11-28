@@ -302,12 +302,12 @@ local function make_subtitles_observer(components)
     function public.collect_from_all_dialogues(n_lines)
         local current_sub = read_adjusted_subtitle("primary")
         local current_secondary_sub = read_adjusted_subtitle("secondary")
-        local _, stored_sub = private.all_dialogs.insert(current_sub)
+        local _, inserted_idx = private.all_dialogs.insert(current_sub)
         private.all_secondary_dialogs.insert(current_secondary_sub)
-        if current_sub == nil then
+        if current_sub == nil or inserted_idx == nil then
             return subtitle.Subtitle:new() -- return a default empty new Subtitle to let consumer handle
         end
-        local combined = private.all_dialogs.collect_n_subs(stored_sub or current_sub, n_lines)
+        local combined = private.all_dialogs.collect_n_subs(inserted_idx, n_lines)
         local secondary_text = private.all_secondary_dialogs.get_overlapping_text(combined)
         return subtitle.Subtitle:new {
             ["text"] = combined["text"],

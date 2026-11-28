@@ -6,6 +6,7 @@ Subtitle list remembers selected subtitle lines.
 ]]
 
 local h = require("helpers")
+local Range = require("utils.range")
 local subtitle = require("subtitles.subtitle")
 local speech_collector = require("subtitles.collector")
 local MAX_SUB_GAP_SECONDS = 20 -- stop joining lines separated by a longer gap
@@ -91,27 +92,30 @@ local function make_sub_list()
         return collector.get_all_as_string()
     end
 
-    --- Collect up to n_subs subtitles starting from start_sub and return them as one Subtitle
-    --- spanning from start_sub's start to the latest end among the collected subtitles. Collection stops
+    --- Collect up to n_subs subtitles starting at the stored index and return them as one Subtitle
+    --- spanning from that line's start to the latest end among the collected subtitles. Collection stops
     --- early if the next subtitle starts MAX_SUB_GAP_SECONDS or more after that end.
     --- Text is joined by the speech collector, which removes boundary line overlap
     --- between consecutive time-overlapping subtitles.
-    function public.collect_n_subs(start_sub, n_subs)
+    function public.collect_n_subs(inserted_idx, n_subs)
+        h.assert_equals(Range:new { from = 1, to = #self.subs_list }:contains(inserted_idx), true)
+        h.assert_type(n_subs, "number")
+
         local collector = speech_collector.new()
-        local end_time = start_sub["end"]
+        local start_time = self.subs_list[inserted_idx]["start"]
+        local end_time = self.subs_list[inserted_idx]["end"]
         local collected_count = 0
-        for _, sub in ipairs(self.subs_list) do
-            if sub["start"] - end_time >= MAX_SUB_GAP_SECONDS then
+        -- this subtitle should come later than the start subtitle.
+        for idx = inserted_idx, #self.subs_list do
+            local sub = self.subs_list[idx]
+            if collected_count >= n_subs or sub["start"] - end_time >= MAX_SUB_GAP_SECONDS then
                 break
             end
-            -- this subtitle should come later than the start subtitle.
-            if start_sub <= sub and collected_count < n_subs then
-                collector.append_sub(sub)
-                end_time = math.max(sub["end"], end_time)
-                collected_count = collected_count + 1
-            end
+            collector.append_sub(sub)
+            end_time = math.max(sub["end"], end_time)
+            collected_count = collected_count + 1
         end
-        return subtitle.make_subtitle(collector.get_all_as_string(), start_sub["start"], end_time)
+        return subtitle.make_subtitle(collector.get_all_as_string(), start_time, end_time)
     end
 
     --- Return the text of all subs overlapping the given time window, as one line.
@@ -140,7 +144,7 @@ local function make_sub_list()
     --- Text-overlap cleanup for multiline expansion is intentionally delayed until get_text()/collect_n_subs(),
     --- where the selected output window is known.
     --- Insert a subtitle, skipping duplicate events and expanding adjacent ones.
-    --- Return whether the list changed and the stored event, or false and nil for an absent or empty event.
+    --- Return whether the list changed and the stored index, or false and nil for an absent or empty event.
     function public.insert(sub)
         if sub == nil or h.is_empty(sub.text) then
             return false, nil
@@ -153,16 +157,17 @@ local function make_sub_list()
             -- Otherwise a small change to the merged end can look like timing jitter,
             -- and the stored subtitle ends too early.
             if sub:is_contained_within(stored) or stored:is_same_event(sub) then
-                return false, stored
+                return false, overlap_indices[1]
             end
         end
         local merged_sub = merge_overlapping(overlap_elements, sub)
         remove_entries(self.subs_list, overlap_indices)
-        table.insert(self.subs_list, h.upper_bound(self.subs_list, merged_sub), merged_sub)
+        local insertion_point = h.upper_bound(self.subs_list, merged_sub)
+        table.insert(self.subs_list, insertion_point, merged_sub)
 
         -- cache maximum end time.
         self.end_time = math.max(self.end_time or merged_sub["end"], merged_sub["end"])
-        return true, merged_sub
+        return true, insertion_point
     end
 
     --- Return a detached list of the collected subtitle objects.
