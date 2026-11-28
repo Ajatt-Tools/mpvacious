@@ -726,9 +726,9 @@ end
 
 --- Run the requested test suites and propagate their result through mpv's exit status.
 local function pcall_tests()
-    local runner = require("tests.suites").new()
     mp.msg.warn("RUNNING TESTS")
-    local success, err = pcall(runner.run_tests)
+    -- A suite can fail while being loaded, before its tests run.
+    local success, err = pcall(function() require("tests.suites").new().run_tests() end)
     if not success then
         mp.msg.error("TESTS FAILED")
         mp.msg.error(err)
