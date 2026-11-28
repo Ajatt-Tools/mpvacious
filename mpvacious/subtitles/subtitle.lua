@@ -67,9 +67,10 @@ local function make_prefix(is_secondary)
     end
 end
 
---- Return subtitle delay minus audio delay.
+--- Return subtitle delay minus audio delay, using the primary track when options are omitted.
 --- Options: is_secondary (track selector), mp_api (default: mp).
 local function get_effective_delay(kwargs)
+    kwargs = kwargs or {}
     local mp_api = kwargs.mp_api or mp
     local delay_property = make_prefix(kwargs.is_secondary) .. "sub-delay"
     return mp_api.get_property_native(delay_property) - mp_api.get_property_native("audio-delay")
