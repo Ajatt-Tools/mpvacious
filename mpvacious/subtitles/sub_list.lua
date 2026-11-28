@@ -158,7 +158,7 @@ local function make_sub_list()
         end
         local merged_sub = merge_overlapping(overlap_elements, sub)
         remove_entries(self.subs_list, overlap_indices)
-        table.insert(self.subs_list, h.find_insertion_point(self.subs_list, merged_sub), merged_sub)
+        table.insert(self.subs_list, h.upper_bound(self.subs_list, merged_sub), merged_sub)
 
         -- cache maximum end time.
         self.end_time = math.max(self.end_time or merged_sub["end"], merged_sub["end"])

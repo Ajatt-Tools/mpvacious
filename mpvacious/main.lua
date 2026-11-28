@@ -260,7 +260,7 @@ local function make_latest_subtitle_list()
         ["start"] = mp.get_property_number("time-pos", 0),
         ["end"] = mp.get_property_number("time-pos", 0),
     }
-    subs_selector.set_index(h.find_insertion_point(all_subs, dummy_now) - 1)
+    subs_selector.set_index(h.lower_bound(all_subs, dummy_now) - 1)
     return subs_selector
 end
 
