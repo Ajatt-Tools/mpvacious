@@ -475,6 +475,8 @@ local function make_subtitles_observer(components)
         private.autoclip_method.set(private.config.autoclip_method)
 
         mp_api.observe_property("sub-text", "string", handle_primary_sub)
+        -- Extend the recorded window without copying the same primary text again.
+        mp_api.observe_property("sub-end", "number", append_primary_sub)
         mp_api.observe_property("secondary-sub-text", "string", append_secondary_sub)
         -- A translation can stay on screen longer without its text changing.
         mp_api.observe_property("secondary-sub-end", "number", append_secondary_sub)
