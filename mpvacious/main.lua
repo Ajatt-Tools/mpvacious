@@ -237,6 +237,31 @@ function self.load_next_profile()
     h.notify("Loaded profile " .. cfg_mgr.profiles().active)
 end
 
+function self.set_profile(name)
+    local in_list = false
+    for profile in string.gmatch(cfg_mgr.profiles().profiles, "[^,]+") do
+        if profile == name then
+            in_list = true
+            break
+        end
+    end
+    if not in_list then
+        h.notify("Unknown profile: " .. tostring(name), "warn", 1)
+        return
+    end
+    if name == cfg_mgr.profiles().active then
+        return
+    end
+    cfg_mgr.profiles().active = name
+    cfg_mgr.reload_from_disk()
+    ensure_deck()
+    h.notify("Loaded profile " .. name)
+end
+
+mp.register_script_message("subs2srs-set-profile", function(name)
+    self.set_profile(name)
+end)
+
 local function open_advanced_menu()
     hints_switch.set_index(1) -- switch current state to "shown"
     menu:open()
