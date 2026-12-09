@@ -641,6 +641,9 @@ end
 --- Merge sorted lists using their ordering or a supplied comparison function.
 --- Both lists must use the same strict ordering. Equivalent values from a2 come first.
 function this.join_two_sorted_lists(a1, a2, less_than)
+    -- Strings also have a length, so an invalid input could otherwise look like an empty list.
+    this.assert_type(a1, "table")
+    this.assert_type(a2, "table")
     if less_than == nil then
         less_than = default_less_than
     end
