@@ -68,6 +68,8 @@ local function make_play_control(components)
 
     --- Watch the primary subtitle track and play until the next subtitle ends.
     function pub.play_till_next_sub_end()
+        -- A previous replay must not pause playback while we wait for the next subtitle.
+        self.pause_timer.stop()
         self.current_sub = read_playback_subtitle()
         mp_api.observe_property("sub-text", "string", check_sub)
         mp_api.set_property("pause", "no")

@@ -28,6 +28,9 @@ local function make_pause_timer(components)
 
     --- Cancel this timer's playback observer and discard its stop boundary.
     function pub.stop()
+        if stop_time == nil then
+            return
+        end
         mp_api.unobserve_property(pub.check_stop)
         stop_time = nil
     end
