@@ -166,6 +166,8 @@ local function make_invalid_utf8_test_cases()
         { 0xE0, 0x81, 0x81 }, -- Overlong ASCII A with three bytes.
         { 0xF0, 0x80, 0x81, 0x81 }, -- Overlong ASCII A with four bytes.
         { 0xE3, 0x20, 0x81 }, -- Invalid continuation byte.
+        { 0xE4, 0x41, 0x81 }, -- Without the 0x80 lower bound, this looks like Hiragana U+3041.
+        { 0xE3, 0xC1, 0x80 }, -- Without the 0xBF upper bound, this looks like Han U+4040.
         { 0xED, 0xA0, 0x80 }, -- UTF-16 surrogate U+D800.
         { 0xF4, 0x90, 0x80, 0x80 }, -- Beyond U+10FFFF.
         { 0xF5, 0x80, 0x80, 0x80 }, -- Invalid leading byte.

@@ -6,6 +6,7 @@ Subtitle construction, comparison, and timing tests.
 ]]
 
 local h = require("helpers")
+local mp = require("mp")
 local subtitle = require("subtitles.subtitle")
 
 --- Preserve supplied table identity and fields while installing subtitle methods.
@@ -286,6 +287,12 @@ local function test_get_effective_delay()
     end
 end
 
+--- Omitting the options reads the primary track's delay relative to audio.
+local function test_get_effective_delay_without_options()
+    local expected = mp.get_property_native("sub-delay") - mp.get_property_native("audio-delay")
+    h.assert_equals(subtitle.get_effective_delay(), expected)
+end
+
 --- Preserve zero and negative effective offsets for independently delayed subtitle tracks.
 local function test_get_effective_delay_offsets()
     for _, case in ipairs {
@@ -474,6 +481,7 @@ local function run_tests()
     test_delay_rejects_reapplication()
     test_delay_preserves_raw_clone_source()
     test_get_effective_delay()
+    test_get_effective_delay_without_options()
     test_delay_uses_injected_default_offset()
     test_get_effective_delay_offsets()
     test_make_current()

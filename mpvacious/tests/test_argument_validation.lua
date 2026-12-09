@@ -156,13 +156,26 @@ local function test_invalid_track_types()
     end
 end
 
+--- Return standalone log and OSD counts, or nil when using the real mpv APIs.
+local function get_notification_test_counts()
+    local setup = package.loaded["tests.setup"]
+    if type(setup) == "table" then
+        return { logs = #setup.notification_calls.logs, osd = #setup.notification_calls.osd }
+    end
+    return nil
+end
+
 --- Invalid log levels fail before logging or OSD calls, while empty messages remain silent.
 local function test_invalid_notification_levels()
+    local before = get_notification_test_counts()
     for _, case in ipairs { { value = "warning" }, { value = "" }, { value = 1 }, { value = {} } } do
         assert_argument_test_rejected(function(level) h.notify("Message", level) end, case.value)
     end
     h.assert_equals(h.notify(nil, "invalid"), nil)
     h.assert_equals(h.notify("", "invalid"), nil)
+    if before then
+        h.assert_equals(get_notification_test_counts(), before)
+    end
 end
 
 --- Every supported ASS alignment renders unchanged and preserves chaining.
@@ -364,11 +377,16 @@ local function test_sorted_helper_comparator_types()
     h.assert_equals(h.upper_bound({}, 1, nil), 1)
 end
 
---- Reject invalid lookup lists before binary search inspects their length or elements.
-local function test_insertion_list_types()
-    for _, case in ipairs(make_wrong_type_argument_test_cases("table")) do
-        for _, bound in ipairs { h.lower_bound, h.upper_bound } do
-            assert_type_argument_test_rejected(function(value) return bound(value, 1) end, case.value, "table")
+--- Reject non-table inputs to sorted-list searches and merges, even when the other list is empty.
+local function test_sorted_list_argument_types()
+    for _, callback in ipairs {
+        function(value) return h.lower_bound(value, 1) end,
+        function(value) return h.upper_bound(value, 1) end,
+        function(value) return h.join_two_sorted_lists(value, {}) end,
+        function(value) return h.join_two_sorted_lists({}, value) end,
+    } do
+        for _, case in ipairs(make_wrong_type_argument_test_cases("table")) do
+            assert_type_argument_test_rejected(callback, case.value, "table")
         end
     end
 end
@@ -392,7 +410,7 @@ local function run_tests()
     test_text_helper_required_arguments()
     test_text_helper_optional_arguments()
     test_sorted_helper_comparator_types()
-    test_insertion_list_types()
+    test_sorted_list_argument_types()
 end
 
 return { run_tests = run_tests }

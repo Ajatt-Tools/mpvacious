@@ -178,10 +178,16 @@ local function record_notification_test_osd(message, duration)
     table.insert(notification_calls.osd, { message, duration })
 end
 
+--- Supply distinct track delays for tests that use mpv's default property reader.
+local function get_native_test_property(name)
+    local delays = { ["sub-delay"] = 1.5, ["secondary-sub-delay"] = -1, ["audio-delay"] = 0.5 }
+    return delays[name]
+end
+
 local mp_stub = {
     get_property = return_nil,
     get_property_number = return_default,
-    get_property_native = return_nil,
+    get_property_native = get_native_test_property,
     set_property = noop,
     set_property_bool = noop,
     set_property_native = noop,
