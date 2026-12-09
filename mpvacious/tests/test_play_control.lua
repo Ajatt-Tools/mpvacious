@@ -138,6 +138,22 @@ local function test_waiting_for_next_subtitle()
     end
 end
 
+--- Switching from replay to the next subtitle must not pause at the previous replay boundary.
+local function test_wait_replaces_replay_timer()
+    local ctx = make_play_control_test_context()
+    ctx.control.play_till_sub_end()
+    local old_timer = find_play_control_test_observer(ctx.state, "time-pos")
+    ctx.state.writes = {}
+    ctx.control.play_till_next_sub_end()
+    h.assert_equals(ctx.state.observers[old_timer], nil)
+    old_timer("time-pos", 14)
+    h.assert_equals(ctx.state.writes, { { "pause", "no" } })
+    ctx.properties["sub-text"], ctx.properties["sub-start"], ctx.properties["sub-end"] = "Next", 20, 23
+    local on_subtitle = find_play_control_test_observer(ctx.state, "sub-text")
+    on_subtitle()
+    assert_playback_timer_boundary(ctx, 23 + 1.5 - 0.050)
+end
+
 --- Missing subtitles must not seek, start playback, or register a pause timer.
 local function test_missing_subtitle_playback_commands()
     for _, case in ipairs {
@@ -295,6 +311,7 @@ local function run_tests()
     test_instances_own_command_tables()
     test_adjusted_playback_timings()
     test_waiting_for_next_subtitle()
+    test_wait_replaces_replay_timer()
     test_missing_subtitle_playback_commands()
     test_subtitle_step_commands()
     test_pause_timer_instances_are_independent()
