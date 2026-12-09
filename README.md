@@ -398,6 +398,7 @@ If media creation fails during an update, the existing note fields are left unch
 * <kbd>Ctrl+Shift+h</kbd> - Replay current subtitle line, and pause.
 * <kbd>Ctrl+Shift+l</kbd> - Play until the end of the next subtitle, and pause. Useful for beginners who need
   to look up words in each and every dialogue line.
+  If pressed during replay, playback continues past the current subtitle and pauses at the next one's end.
 
 **Secondary subtitles:**
 
