@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright: Ajatt-Tools and contributors; https://github.com/Ajatt-Tools
+# License: GNU GPL, version 3 or later; http://www.gnu.org/licenses/gpl.html
 
 # This script is used to install mpvacious in a development mode.
 # It just symlinks the mpvacious directory to ~/.config/mpv/scripts

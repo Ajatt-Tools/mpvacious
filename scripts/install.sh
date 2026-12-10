@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright: Ajatt-Tools and contributors; https://github.com/Ajatt-Tools
+# License: GNU GPL, version 3 or later; http://www.gnu.org/licenses/gpl.html
 
 # Install mpvacious using Bash on GNU/Linux or macOS.
 # Based on: https://github.com/tomasklaen/uosc/tree/b77c1f95a877979bd5acef63bad84b03275a18af/installers
