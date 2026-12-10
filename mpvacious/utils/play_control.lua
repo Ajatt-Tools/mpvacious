@@ -19,6 +19,7 @@ local function make_play_control(components)
     self.notify = components.notify or h.notify
     self.pause_timer = make_pause_timer.new { mp = mp_api }
     self.current_sub = nil
+    self.waiting_for_subtitle = false
 
     ------------------------------------------------------------
     --- Private
@@ -38,6 +39,7 @@ local function make_play_control(components)
     local function check_sub()
         local sub = read_playback_subtitle()
         if sub and sub ~= self.current_sub then
+            self.waiting_for_subtitle = false
             mp_api.unobserve_property(check_sub)
             stop_at_the_end(sub)
         end
@@ -71,7 +73,11 @@ local function make_play_control(components)
         -- A previous replay must not pause playback while we wait for the next subtitle.
         self.pause_timer.stop()
         self.current_sub = read_playback_subtitle()
-        mp_api.observe_property("sub-text", "string", check_sub)
+        -- Repeated requests update the reference subtitle even when its observer is already active.
+        if not self.waiting_for_subtitle then
+            self.waiting_for_subtitle = true
+            mp_api.observe_property("sub-text", "string", check_sub)
+        end
         mp_api.set_property("pause", "no")
         self.notify("Waiting till next sub...", "info", 10)
     end
