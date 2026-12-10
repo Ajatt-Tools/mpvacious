@@ -154,6 +154,24 @@ local function test_wait_replaces_replay_timer()
     assert_playback_timer_boundary(ctx, 23 + 1.5 - 0.050)
 end
 
+--- Repeating a wait uses the currently visible line without adding another observer.
+local function test_repeat_wait_updates_current_subtitle()
+    local ctx = make_play_control_test_context()
+    ctx.control.play_till_next_sub_end()
+    local callback = find_play_control_test_observer(ctx.state, "sub-text")
+    ctx.properties["sub-text"] = "Second"
+    ctx.control.play_till_next_sub_end()
+    h.assert_equals(ctx.state.registration_counts, { [callback] = 1 })
+    callback()
+    h.assert_equals(find_play_control_test_observer(ctx.state, "time-pos"), nil)
+    ctx.properties["sub-text"] = "Third"
+    callback()
+    h.assert_equals(ctx.state.observers[callback], nil)
+    h.assert_equals(type(find_play_control_test_observer(ctx.state, "time-pos")), "function")
+    ctx.control.play_till_next_sub_end()
+    h.assert_equals(ctx.state.registration_counts[callback], 2)
+end
+
 --- Missing subtitles must not seek, start playback, or register a pause timer.
 local function test_missing_subtitle_playback_commands()
     for _, case in ipairs {
@@ -312,6 +330,7 @@ local function run_tests()
     test_adjusted_playback_timings()
     test_waiting_for_next_subtitle()
     test_wait_replaces_replay_timer()
+    test_repeat_wait_updates_current_subtitle()
     test_missing_subtitle_playback_commands()
     test_subtitle_step_commands()
     test_pause_timer_instances_are_independent()
