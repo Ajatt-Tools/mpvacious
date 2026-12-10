@@ -144,6 +144,8 @@ local function make_sub_list()
     --- Text-overlap cleanup for multiline expansion is intentionally delayed until get_text()/collect_n_subs(),
     --- where the selected output window is known.
     --- Insert a subtitle, skipping duplicate events and expanding adjacent ones.
+    --- A new, unmerged line is stored by reference. Clone it before changing its timings elsewhere,
+    --- since the list order and cached end time depend on the stored timings.
     --- Return whether the list changed and the stored index, or false and nil for an absent or empty event.
     function public.insert(sub)
         if sub == nil or h.is_empty(sub.text) then
@@ -170,7 +172,7 @@ local function make_sub_list()
         return true, insertion_point
     end
 
-    --- Return a detached list of the collected subtitle objects.
+    --- Return a detached list of shared subtitle objects. Clone a subtitle before retiming it.
     function public.get_subs_list()
         -- Return a shallow copy so callers can't mutate the internal list.
         local copy = {}

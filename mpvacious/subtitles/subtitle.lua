@@ -172,7 +172,7 @@ function Subtitle:overlaps_or_touches_in_time(other, tolerance_seconds)
     return self.start <= other["end"] + tolerance_seconds and other.start <= self["end"] + tolerance_seconds
 end
 
---- Merge matching text across overlaps and short gaps in either arrival order.
+--- Return whether two subtitles have the same text and their spans overlap, touch, or have a short gap.
 function Subtitle:can_merge_with(other)
     return self.text == other.text and self:overlaps_or_touches_in_time(other, SAME_EVENT_TIME_TOLERANCE_SECONDS)
 end

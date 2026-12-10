@@ -309,6 +309,7 @@ function menu:print_legend(osd)
     self:print_selection(osd)
 end
 
+--- Show the selected timings, autocopy status and method, active profile and deck, and card count.
 function menu:print_header(osd)
     osd:submenu("mpvacious options"):newline()
     osd:item("Timings: "):timing(subs_observer.get_timing("start"))
