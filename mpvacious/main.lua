@@ -745,18 +745,9 @@ end
 
 local main = (function()
     local main_executed = false
-    return function()
-        if main_executed then
-            subs_observer.clear_all_dialogs()
-            return
-        else
-            main_executed = true
-        end
-        -- Requesting quit doesn't stop this callback. Return before setting up live services.
-        if os.getenv("MPVACIOUS_TEST") == "TRUE" then
-            pcall_tests()
-            return
-        end
+
+    --- Initialize the configured playback and Anki services on the first normal file load.
+    local function initialize_live_services()
         cfg_mgr.init(encoder)
         ankiconnect.init(cfg_mgr)
         forvo.init(cfg_mgr)
@@ -779,6 +770,21 @@ local main = (function()
 
         -- start timer
         new_note_checker.start_timer()
+    end
+
+    return function()
+        if main_executed then
+            subs_observer.clear_all_dialogs()
+            return
+        else
+            main_executed = true
+        end
+        -- Requesting quit doesn't stop this callback. Return before setting up live services.
+        if os.getenv("MPVACIOUS_TEST") == "TRUE" then
+            pcall_tests()
+            return
+        end
+        initialize_live_services()
     end
 end)()
 
