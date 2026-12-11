@@ -4,10 +4,14 @@
 local h = require("helpers")
 local cfg_mgr = require("config.cfg_mgr")
 local profile_switcher = require("config.profile_switcher")
+local fixtures = require("tests.fixtures")
+local ankiconnect = require("anki.ankiconnect")
+local note_exporter = require("anki.note_exporter")
+local subtitle = require("subtitles.subtitle")
 
 local PROFILE_TEST_SETTINGS = {
     subs2srs = { deck_name = "subs2srs", create_deck = false },
-    french = { deck_name = "french" },
+    french = { deck_name = "french", model_name = "French sentences" },
     english = { deck_name = "english", create_deck = true },
 }
 
@@ -153,11 +157,18 @@ local function test_profile_switch_before_init()
     assert_switch_test_notification(logs, count, warning)
 end
 
+--- Capture script-message handlers by name without registering them with mpv.
+local function make_profile_message_test_recorder()
+    local messages = {}
+    local mp_api = { register_script_message = function(name, handler) messages[name] = handler end }
+    return mp_api, messages
+end
+
 --- Only successful external switches redraw the menu, using the newly loaded profile and deck.
 local function test_profile_message_refreshes_menu()
     local manager = make_profile_test_manager()
-    local messages, headers = {}, {}
-    local mp_api = { register_script_message = function(name, handler) messages[name] = handler end }
+    local mp_api, messages = make_profile_message_test_recorder()
+    local headers = {}
     local menu = {
         update = function() table.insert(headers, { manager.profiles().active, manager.query("deck_name") }) end,
     }
@@ -175,8 +186,7 @@ end
 --- An active non-base name omitted from the list still gets the unknown-profile warning.
 local function test_profile_message_rejects_unlisted_active_name()
     local manager, reads = make_profile_test_manager("french", "english")
-    local messages = {}
-    local mp_api = { register_script_message = function(name, handler) messages[name] = handler end }
+    local mp_api, messages = make_profile_message_test_recorder()
     local switcher = profile_switcher.new { cfg_mgr = manager, ankiconnect = {}, mp = mp_api }
     switcher.register_set_profile_event({})
     local setup = package.loaded["tests.setup"]
@@ -186,6 +196,62 @@ local function test_profile_message_rejects_unlisted_active_name()
     assert_switch_test_notification(logs, count, { "warn", "Unknown profile: english" })
     h.assert_equals(manager.profiles().active, "english")
     h.assert_equals(reads, { "subs2srs_profiles", "subs2srs", "english" })
+end
+
+--- Create a real exporter with recorded Anki requests and no media or clipboard I/O.
+local function make_profile_test_exporter(manager, client, state)
+    return note_exporter.new().init {
+        cfg_mgr = manager,
+        ankiconnect = client,
+        quick_creation_opts = fixtures.make_quick_creation_options(state),
+        subs_observer = fixtures.make_subtitle_observer(state, subtitle.make_subtitle("Bonjour", 0, 1)),
+        encoder = fixtures.make_update_encoder({}, { skip_audio = true, skip_snapshot = true }),
+        forvo = fixtures.make_forvo(state),
+        mp = fixtures.make_mp_property_reader { filename = "episode.mkv", ["time-pos"] = 1, duration = 10 },
+        notify = fixtures.make_notifier(state),
+    }
+end
+
+--- Check the model lookup and the note that reaches the transport, independent of JSON key order.
+local function assert_french_profile_test_export(state)
+    local lookup = state.anki_requests[1].request
+    h.assert_equals(lookup.action, "findModelsByName")
+    h.assert_equals(lookup.params.modelNames, { "French sentences" })
+
+    local request = state.anki_requests[#state.anki_requests].request
+    h.assert_equals(request.action, "addNote")
+    h.assert_equals(request.params.note.deckName, "french")
+    h.assert_equals(request.params.note.modelName, "French sentences")
+    h.assert_equals(request.params.note.fields.SentKanji, "Bonjour")
+
+    local json = state.anki_transport[#state.anki_transport].request_json
+    h.assert_equals(json:match('"action"%s*:%s*"([^"]*)"'), "addNote")
+    h.assert_equals(json:match('"deckName"%s*:%s*"([^"]*)"'), "french")
+    h.assert_equals(json:match('"modelName"%s*:%s*"([^"]*)"'), "French sentences")
+    h.assert_equals(json:match('"SentKanji"%s*:%s*"([^"]*)"'), "Bonjour")
+end
+
+--- Send the requested profile messages and check the destination of the immediately following export.
+local function assert_export_after_profile_messages(names)
+    local manager = make_profile_test_manager()
+    local state = { media_dirs = { [manager.query("ankiconnect_url")] = "/test-media" } }
+    local client = fixtures.make_update_transport_test_client(state, ankiconnect.new, manager)
+    local exporter = make_profile_test_exporter(manager, client, state)
+    local mp_api, messages = make_profile_message_test_recorder()
+    local switcher = profile_switcher.new { cfg_mgr = manager, ankiconnect = client, mp = mp_api }
+    switcher.register_set_profile_event { update = h.noop }
+    for _, name in ipairs(names) do
+        messages["subs2srs-set-profile"](name)
+    end
+    exporter.export_to_anki(false)
+    assert_french_profile_test_export(state)
+end
+
+--- An unknown profile request leaves the previous selection in effect for the next export.
+local function test_export_after_profile_message()
+    for _, names in ipairs { { "french" }, { "french", "missing" } } do
+        assert_export_after_profile_messages(names)
+    end
 end
 
 --- Exercise named selection and cycling through the configuration manager.
@@ -198,6 +264,7 @@ local function run_tests()
     test_profile_switch_before_init()
     test_profile_message_refreshes_menu()
     test_profile_message_rejects_unlisted_active_name()
+    test_export_after_profile_message()
 end
 
 return { run_tests = run_tests }
