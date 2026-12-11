@@ -62,6 +62,11 @@ local function make_config_mgr()
         read_profile(default_profile_filename)
     end
 
+    local function set_profile_name(profile_name)
+        self.profiles.active = profile_name
+        public.reload_from_disk()
+    end
+
     function public.reload_from_disk()
         --- Loads default config file (subs2srs.conf), then overwrites it with current profile.
         if not h.is_empty(self.config) and not h.is_empty(self.profiles) then
@@ -85,6 +90,14 @@ local function make_config_mgr()
         return self.profile_names
     end
 
+    function public.set_profile_name(profile_name)
+        if not h.contains(self.cfg_mgr.get_profile_names(), profile_name) then
+            h.notify("Unknown profile: " .. tostring(profile_name), "warn", 1)
+            return
+        end
+        set_profile_name(profile_name)
+    end
+
     function public.next_profile()
         local first, next, new
         for profile in public.get_profile_names() do
@@ -101,8 +114,7 @@ local function make_config_mgr()
         if next == true or not new then
             new = first
         end
-        self.profiles.active = new
-        public.reload_from_disk()
+        set_profile_name(new)
     end
 
     function public.init(encoder)
