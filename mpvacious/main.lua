@@ -741,6 +741,13 @@ end
 local main = (function()
     local main_executed = false
 
+    --- Make playback commands available after their services are ready.
+    local function register_playback_commands()
+        global_binds_menu:add_global_bindings()
+        self.profile_switcher.register_set_profile_event(menu)
+        mp.msg.warn("Press 'a' to open the mpvacious menu.")
+    end
+
     --- Initialize the configured playback and Anki services on the first normal file load.
     local function initialize_live_services()
         cfg_mgr.init(encoder)
@@ -759,9 +766,7 @@ local main = (function()
             cfg_mgr = cfg_mgr,
         }
         new_note_checker.init(ankiconnect, menu:with_update { note_exporter.update_notes }, cfg_mgr)
-        global_binds_menu:add_global_bindings()
-        self.profile_switcher.register_set_profile_event(menu)
-        mp.msg.warn("Press 'a' to open the mpvacious menu.")
+        register_playback_commands()
         release_checker.init(cfg_mgr)
 
         -- start timer
