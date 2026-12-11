@@ -43,6 +43,9 @@ local function make_profile_switcher(opts)
     end
 
     function self.set_profile(name)
+        if not can_switch_profile() then
+            return
+        end
         if name == self.cfg_mgr.profiles().active then
             -- this profile is already active.
             return
