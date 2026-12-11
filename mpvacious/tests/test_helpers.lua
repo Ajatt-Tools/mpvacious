@@ -926,7 +926,7 @@ local function test_sorted_merge_equivalent_records()
     h.assert_equals({ first, second }, original)
 end
 
---- Find an upper-bound position in descending order, including both ends and equal-value runs.
+--- Find both bounds in descending order, including both ends and equal-value runs.
 local function test_insertion_custom_comparator()
     for _, case in ipairs {
         { list = { 9, 7, 7, 3 }, value = 10, lower = 1, upper = 1 },
@@ -943,7 +943,7 @@ local function test_insertion_custom_comparator()
     end
 end
 
---- Insert after comparator-equivalent records without requiring record comparison metamethods.
+--- Find both ends of a run of equivalent records using only the supplied comparator.
 local function test_insertion_equivalent_records()
     local records = make_ranked_comparator_test_records("existing", { 1, 2, 2, 4 })
     local value = { rank = 2, label = "new" }
