@@ -106,6 +106,17 @@ local AUTOCOPY_FALLBACK_TEST_CONFIG = {
     autoclip_custom_args = "lookup %MPV_PRIMARY% %MPV_SECONDARY%",
 }
 
+--- Create a test observer that records autocopy command arguments without launching a process.
+local function make_autocopy_test_observer(api, menu)
+    local commands = {}
+    local observer = subtitles_observer.new {
+        mp = api,
+        subprocess = function(request) table.insert(commands, request.args) end,
+    }
+    observer.init(menu, fixtures.make_config_manager(AUTOCOPY_FALLBACK_TEST_CONFIG))
+    return observer, commands
+end
+
 --- Capture both subtitle arguments at the command boundary without launching a process.
 local function assert_autocopy_fallback_test_case(case)
     local properties = make_observer_api_test_properties()
@@ -113,12 +124,7 @@ local function assert_autocopy_fallback_test_case(case)
         properties["sub-text"] = nil
     end
     local api, _, reads = fixtures.make_subtitle_observer_test_api(properties)
-    local commands = {}
-    local observer = subtitles_observer.new {
-        mp = api,
-        subprocess = function(request) table.insert(commands, request.args) end,
-    }
-    observer.init({}, fixtures.make_config_manager(AUTOCOPY_FALLBACK_TEST_CONFIG))
+    local observer, commands = make_autocopy_test_observer(api, {})
     observer.import_subs(case.recorded)
     observer.toggle_autocopy()
     h.assert_equals(commands, case.commands)
@@ -212,6 +218,27 @@ end
 local function hide_test_subtitle(properties, prefix)
     for _, suffix in ipairs { "text", "start", "end" } do
         properties[prefix .. suffix] = nil
+    end
+end
+
+--- Reject an invalid line count before reading either track or recording visible subtitles.
+local function test_quick_collection_rejects_invalid_count()
+    for _, primary_visible in ipairs { true, false } do
+        local properties = make_observer_api_test_properties()
+        if not primary_visible then
+            hide_test_subtitle(properties, "sub-")
+        end
+        local api, _, reads = fixtures.make_subtitle_observer_test_api(properties)
+        local observer = subtitles_observer.new { mp = api }
+        for _, case in ipairs { {}, { count = "1" }, { count = false } } do
+            local ok, message = pcall(observer.collect_from_all_dialogues, case.count)
+            h.assert_equals(ok, false)
+            h.assert_equals(h.is_substr(message, "Expected type number, got " .. type(case.count)), true)
+            h.assert_equals(reads, {})
+        end
+        hide_test_subtitle(properties, "sub-")
+        hide_test_subtitle(properties, "secondary-sub-")
+        h.assert_equals({ observer.all_subs_until_now() }, { {}, {} })
     end
 end
 
@@ -475,15 +502,8 @@ end
 local function test_primary_end_change_does_not_repeat_autocopy()
     local properties = make_observer_api_test_properties()
     local api, observers = fixtures.make_subtitle_observer_test_api(properties)
-    local commands = {}
-    local observer = subtitles_observer.new {
-        mp = api,
-        subprocess = function(request) table.insert(commands, request.args) end,
-    }
-    observer.init(
-        fixtures.make_subtitle_observer_test_menu { update_count = 0 },
-        fixtures.make_config_manager(AUTOCOPY_FALLBACK_TEST_CONFIG)
-    )
+    local observer, commands =
+        make_autocopy_test_observer(api, fixtures.make_subtitle_observer_test_menu { update_count = 0 })
     observer.set_to_current_sub()
     observer.toggle_autocopy()
     h.assert_equals(#commands, 1)
@@ -558,6 +578,7 @@ local function run_tests()
     test_injected_api_observers_and_history()
     test_autocopy_track_fallback_reads()
     test_injected_api_current_collection()
+    test_quick_collection_rejects_invalid_count()
     test_quick_collection_from_merged_subtitle()
     test_append_subtitle_reads_once()
     test_secondary_end_extension_redraw()
