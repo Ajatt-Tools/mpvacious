@@ -21,7 +21,7 @@ local function make_profile_switcher(opts)
     --- Warn and return false when a direct call arrives before configuration is loaded.
     local function can_switch_profile()
         if not self.cfg_mgr.is_init_done() then
-            h.notify("Config is not ready yet.")
+            h.notify("Config is not ready yet.", "warn")
             return false
         end
         return true
