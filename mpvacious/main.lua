@@ -56,6 +56,7 @@ local subtitle = require("subtitles.subtitle")
 local make_release_checker = require("utils.release_checker")
 local make_encoder = require("encoder.encoder")
 local make_filename_factory = require("utils.filename_factory")
+local profile_switcher = require("config.profile_switcher")
 
 local quick_creation_opts = {
     _n_lines = nil,
@@ -211,6 +212,10 @@ self.subs_observer = subs_observer
 self.note_exporter = note_exporter
 self.quick_creation_opts = quick_creation_opts
 self.cfg_mgr = cfg_mgr
+self.profile_switcher = profile_switcher.new {
+    cfg_mgr = cfg_mgr,
+    ankiconnect = ankiconnect,
+}
 
 function self.next_hint_page()
     local hint_type_to_menu = {
