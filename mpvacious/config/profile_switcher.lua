@@ -95,6 +95,11 @@ local function make_profile_switcher(opts)
         h.assert_type(menu, "table")
         h.assert_type(menu.update, "function")
         mp_api.register_script_message("subs2srs-set-profile", function(name)
+            -- A script can omit the name or pass an empty argument.
+            if h.is_empty(name) then
+                h.notify("Profile name required: subs2srs-set-profile <name>", "warn")
+                return
+            end
             if public.set_profile(name) then
                 menu:update()
             end
