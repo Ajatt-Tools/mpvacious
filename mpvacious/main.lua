@@ -239,7 +239,7 @@ end
 
 function self.set_profile(name)
     local in_list = false
-    for profile in string.gmatch(cfg_mgr.profiles().profiles, "[^,]+") do
+    for profile in cfg_mgr.iter_profiles() do
         if profile == name then
             in_list = true
             break

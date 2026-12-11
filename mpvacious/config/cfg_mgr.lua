@@ -68,9 +68,14 @@ local function make_config_mgr()
         end
     end
 
+    --- Iterate over configured profile names in their listed order.
+    function public.iter_profiles()
+        return string.gmatch(public.profiles().profiles, "[^,]+")
+    end
+
     function public.next_profile()
         local first, next, new
-        for profile in string.gmatch(self.profiles.profiles, "[^,]+") do
+        for profile in public.iter_profiles() do
             if not first then
                 first = profile
             end
