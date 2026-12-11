@@ -15,6 +15,70 @@ local PROFILE_TEST_SETTINGS = {
     english = { deck_name = "english", create_deck = true },
 }
 
+--- Fail if a rejected test command tries to create an Anki deck.
+local function reject_test_deck_creation()
+    error("Unexpected deck creation")
+end
+
+--- Check that the argument fails at a type assertion rather than a later operation.
+local function assert_profile_test_type_error(command, value, expected)
+    local ok, err = pcall(command, value)
+    h.assert_equals(ok, false)
+    h.assert_equals(h.is_substr(err, "Expected type " .. expected .. ", got "), true)
+end
+
+--- Both direct name setters require strings, even before configuration is ready.
+local function test_profile_name_argument_types()
+    local manager = cfg_mgr.new()
+    local switcher =
+        profile_switcher.new { cfg_mgr = manager, ankiconnect = { create_deck = reject_test_deck_creation } }
+    for _, command in ipairs { manager.set_profile_name, switcher.set_profile } do
+        for _, case in ipairs { {}, { name = false }, { name = 1 } } do
+            assert_profile_test_type_error(command, case.name, "string")
+        end
+    end
+end
+
+--- Reject malformed configuration dependencies before any config file is created.
+local function test_config_dependency_types()
+    for _, case in ipairs {
+        { components = 1, expected = "table" },
+        { components = { options = 1 }, expected = "table" },
+        { components = { options = {} }, expected = "function" },
+        { components = { config_files = 1 }, expected = "table" },
+        { components = { config_files = {} }, expected = "function" },
+    } do
+        assert_profile_test_type_error(cfg_mgr.new, case.components, case.expected)
+    end
+    local files = { create_config_file = function() error("Unexpected configuration write") end }
+    local manager = cfg_mgr.new { config_files = files }
+    assert_profile_test_type_error(manager.init, nil, "table")
+    assert_profile_test_type_error(manager.init, {}, "function")
+    h.assert_equals(manager.is_init_done(), false)
+end
+
+--- Require usable dependency objects before constructing a switcher.
+local function test_switcher_dependency_types()
+    local manager = cfg_mgr.new()
+    local anki = { create_deck = reject_test_deck_creation }
+    assert_profile_test_type_error(profile_switcher.new, nil, "table")
+    assert_profile_test_type_error(profile_switcher.new, { ankiconnect = anki }, "table")
+    assert_profile_test_type_error(profile_switcher.new, { cfg_mgr = manager }, "table")
+    assert_profile_test_type_error(profile_switcher.new, { cfg_mgr = manager, ankiconnect = {} }, "function")
+    for _, method in ipairs { "is_init_done", "profiles", "query", "next_profile", "set_profile_name" } do
+        local incomplete = h.shallow_copy(manager)
+        incomplete[method] = nil
+        assert_profile_test_type_error(profile_switcher.new, { cfg_mgr = incomplete, ankiconnect = anki }, "function")
+    end
+    for _, case in ipairs { { mp = 1, expected = "table" }, { mp = {}, expected = "function" } } do
+        assert_profile_test_type_error(
+            profile_switcher.new,
+            { cfg_mgr = manager, ankiconnect = anki, mp = case.mp },
+            case.expected
+        )
+    end
+end
+
 --- Load three test profiles without reading configuration files or starting an encoder.
 local function make_profile_test_manager(names, active)
     local reads = {}
@@ -145,7 +209,8 @@ end
 
 --- Both direct commands leave an uninitialized manager and Anki untouched.
 local function test_profile_switch_before_init()
-    local switcher = profile_switcher.new { cfg_mgr = cfg_mgr.new(), ankiconnect = {} }
+    local switcher =
+        profile_switcher.new { cfg_mgr = cfg_mgr.new(), ankiconnect = { create_deck = reject_test_deck_creation } }
     local setup = package.loaded["tests.setup"]
     local logs = setup and setup.notification_calls.logs
     local count = logs and #logs
@@ -162,6 +227,26 @@ local function make_profile_message_test_recorder()
     local messages = {}
     local mp_api = { register_script_message = function(name, handler) messages[name] = handler end }
     return mp_api, messages
+end
+
+--- An invalid menu must not leave a handler that could switch profiles before failing to redraw.
+local function test_profile_message_rejects_invalid_menu()
+    local mp_api, messages = make_profile_message_test_recorder()
+    local switcher = profile_switcher.new {
+        cfg_mgr = cfg_mgr.new(),
+        ankiconnect = { create_deck = reject_test_deck_creation },
+        mp = mp_api,
+    }
+    for _, case in ipairs {
+        { expected = "Expected type table, got nil" },
+        { menu = {}, expected = "Expected type function, got nil" },
+        { menu = { update = false }, expected = "Expected type function, got boolean" },
+    } do
+        local ok, err = pcall(switcher.register_set_profile_event, case.menu)
+        h.assert_equals(ok, false)
+        h.assert_equals(h.is_substr(err, case.expected), true)
+        h.assert_equals(messages, {})
+    end
 end
 
 --- Only successful external switches redraw the menu, using the newly loaded profile and deck.
@@ -183,17 +268,28 @@ local function test_profile_message_refreshes_menu()
     h.assert_equals(headers, { { "english", "english" }, { "french", "french" } })
 end
 
---- An active non-base name omitted from the list still gets the unknown-profile warning.
-local function test_profile_message_rejects_unlisted_active_name()
+--- Missing names and unlisted active names warn without changing the profile or redrawing the menu.
+local function test_profile_message_rejects_invalid_requests()
     local manager, reads = make_profile_test_manager("french", "english")
     local mp_api, messages = make_profile_message_test_recorder()
-    local switcher = profile_switcher.new { cfg_mgr = manager, ankiconnect = {}, mp = mp_api }
-    switcher.register_set_profile_event({})
+    local switcher = profile_switcher.new {
+        cfg_mgr = manager,
+        ankiconnect = { create_deck = reject_test_deck_creation },
+        mp = mp_api,
+    }
+    switcher.register_set_profile_event { update = function() error("Rejected profile redrew the menu") end }
     local setup = package.loaded["tests.setup"]
     local logs = setup and setup.notification_calls.logs
-    local count = logs and #logs
-    messages["subs2srs-set-profile"]("english")
-    assert_switch_test_notification(logs, count, { "warn", "Unknown profile: english" })
+    local select_profile = messages["subs2srs-set-profile"]
+    for _, case in ipairs {
+        { args = {}, warning = "Profile name required: subs2srs-set-profile <name>" },
+        { args = { "" }, warning = "Profile name required: subs2srs-set-profile <name>" },
+        { args = { "english" }, warning = "Unknown profile: english" },
+    } do
+        local count = logs and #logs
+        select_profile(h.unpack(case.args))
+        assert_switch_test_notification(logs, count, { "warn", case.warning })
+    end
     h.assert_equals(manager.profiles().active, "english")
     h.assert_equals(reads, { "subs2srs_profiles", "subs2srs", "english" })
 end
@@ -256,14 +352,18 @@ end
 
 --- Exercise named selection and cycling through the configuration manager.
 local function run_tests()
+    test_profile_name_argument_types()
+    test_config_dependency_types()
+    test_switcher_dependency_types()
     test_named_profile_selection()
     test_partial_profile_overrides()
     test_select_unlisted_base_profile()
     test_cycle_configured_profiles()
     test_profile_switch_commands()
     test_profile_switch_before_init()
+    test_profile_message_rejects_invalid_menu()
     test_profile_message_refreshes_menu()
-    test_profile_message_rejects_unlisted_active_name()
+    test_profile_message_rejects_invalid_requests()
     test_export_after_profile_message()
 end
 

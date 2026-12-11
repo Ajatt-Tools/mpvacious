@@ -601,6 +601,7 @@ Use a name from `subs2srs_profiles.conf` without `.conf`, or use `subs2srs` to r
 You can select `subs2srs` even if it is not listed. If the requested profile is selectable and already active,
 mpvacious does nothing. Any other unlisted name produces a warning, even if it is the active name.
 The profile stays unchanged, so a subsequent export still uses the same deck and note type.
+If you omit the name or pass an empty string, mpvacious shows the command usage and keeps the current profile.
 
 ## Contributing
 
