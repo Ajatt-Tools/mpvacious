@@ -39,6 +39,16 @@ local function make_profile_switcher(opts)
         end
     end
 
+    function self.set_profile(name)
+        if name == self.cfg_mgr.profiles().active then
+            -- this profile is already active.
+            return
+        end
+        self.cfg_mgr.set_profile_name(name)
+        self.profile_switcher.ensure_deck()
+        h.notify("Loaded profile " .. name)
+    end
+
     return public
 end
 

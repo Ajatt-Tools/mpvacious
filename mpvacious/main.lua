@@ -230,27 +230,6 @@ function self.subs_menu_open()
     subs_menu:open()
 end
 
-function self.set_profile(name)
-    local in_list = false
-    for profile in cfg_mgr.get_profile_names() do
-        if profile == name then
-            in_list = true
-            break
-        end
-    end
-    if not in_list then
-        h.notify("Unknown profile: " .. tostring(name), "warn", 1)
-        return
-    end
-    if name == cfg_mgr.profiles().active then
-        return
-    end
-    cfg_mgr.profiles().active = name
-    cfg_mgr.reload_from_disk()
-    self.profile_switcher.ensure_deck()
-    h.notify("Loaded profile " .. name)
-end
-
 mp.register_script_message("subs2srs-set-profile", function(name)
     self.set_profile(name)
 end)
