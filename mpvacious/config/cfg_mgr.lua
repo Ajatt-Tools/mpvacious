@@ -14,6 +14,15 @@ local cfg_utils = require("config.utils")
 local default_profile_filename = "subs2srs"
 local profiles_filename = "subs2srs_profiles"
 
+--- Return the configured profile names in the order used by the menu.
+local function parse_profile_names(names)
+    local profile_names = {}
+    for name in string.gmatch(names, "[^,]+") do
+        table.insert(profile_names, name)
+    end
+    return profile_names
+end
+
 local function make_config_mgr()
     local self = {
         config = nil,
@@ -21,6 +30,8 @@ local function make_config_mgr()
         profiles = nil,
         initial_config = {},
         init_done = false,
+        -- read subs2srs_profiles.conf, and keep profile names in a private ordered array
+        profile_names = {},
     }
     local public = {}
 
@@ -38,6 +49,7 @@ local function make_config_mgr()
 
     local function read_profile_list()
         mpopt.read_options(self.profiles, profiles_filename)
+        self.profile_names = parse_profile_names(self.profiles.profiles)
         msg.info("Read profile list. Defined profiles: " .. self.profiles.profiles)
     end
 
@@ -69,13 +81,13 @@ local function make_config_mgr()
     end
 
     --- Iterate over configured profile names in their listed order.
-    function public.iter_profiles()
-        return string.gmatch(public.profiles().profiles, "[^,]+")
+    function public.get_profile_names()
+        return self.profile_names
     end
 
     function public.next_profile()
         local first, next, new
-        for profile in public.iter_profiles() do
+        for profile in public.get_profile_names() do
             if not first then
                 first = profile
             end

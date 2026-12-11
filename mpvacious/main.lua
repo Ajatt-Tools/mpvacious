@@ -232,7 +232,7 @@ end
 
 function self.set_profile(name)
     local in_list = false
-    for profile in cfg_mgr.iter_profiles() do
+    for profile in cfg_mgr.get_profile_names() do
         if profile == name then
             in_list = true
             break
