@@ -18,6 +18,7 @@ local function make_profile_switcher(opts)
     ------------------------------------------------------------
     --- Private
 
+    --- Warn and return false when a direct call arrives before configuration is loaded.
     local function can_switch_profile()
         if not self.cfg_mgr.is_init_done() then
             h.notify("Config is not ready yet.")
@@ -29,12 +30,14 @@ local function make_profile_switcher(opts)
     ------------------------------------------------------------
     --- Public
 
+    --- Create the active deck when enabled in the loaded profile.
     function public.ensure_deck()
         if self.cfg_mgr.query("create_deck") == true then
             self.ankiconnect.create_deck(self.cfg_mgr.query("deck_name"))
         end
     end
 
+    --- Cycle to the next configured profile when configuration is ready.
     function public.load_next_profile()
         if can_switch_profile() then
             self.cfg_mgr.next_profile()
@@ -43,6 +46,7 @@ local function make_profile_switcher(opts)
         end
     end
 
+    --- Switch to a configured name, leaving the current deck alone on repeated or rejected requests.
     function public.set_profile(name)
         if not can_switch_profile() then
             return

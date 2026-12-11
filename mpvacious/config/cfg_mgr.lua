@@ -69,6 +69,7 @@ local function make_config_mgr(components)
         read_profile(default_profile_filename)
     end
 
+    --- Reload the base settings and the selected profile's overrides.
     local function set_profile_name(profile_name)
         self.profiles.active = profile_name
         public.reload_from_disk()
@@ -95,11 +96,12 @@ local function make_config_mgr(components)
         end
     end
 
-    --- Iterate over configured profile names in their listed order.
+    --- Return the configured profile names in their listed order.
     function public.get_profile_names()
         return self.profile_names
     end
 
+    --- Return the active name on success, or nil and a warning for an unknown name.
     function public.set_profile_name(profile_name)
         public.fail_if_not_ready()
         if not h.contains(public.get_profile_names(), profile_name) then
@@ -111,6 +113,7 @@ local function make_config_mgr(components)
         return self.profiles.active, nil
     end
 
+    --- Cycle through configured profiles in order, wrapping to the first name.
     function public.next_profile()
         public.fail_if_not_ready()
         local first, next, new
