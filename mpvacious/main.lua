@@ -230,10 +230,6 @@ function self.subs_menu_open()
     subs_menu:open()
 end
 
-mp.register_script_message("subs2srs-set-profile", function(name)
-    self.set_profile(name)
-end)
-
 local function open_advanced_menu()
     hints_switch.set_index(1) -- switch current state to "shown"
     menu:open()
@@ -769,6 +765,8 @@ local main = (function()
 
         -- start timer
         new_note_checker.start_timer()
+
+        profile_switcher.register_set_profile_event()
     end
 
     return function()

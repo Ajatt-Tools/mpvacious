@@ -6,6 +6,7 @@ Profile switcher
 ]]
 
 local h = require("helpers")
+local mp = require("mp")
 
 local function make_profile_switcher(opts)
     local self = {
@@ -42,7 +43,7 @@ local function make_profile_switcher(opts)
         end
     end
 
-    function self.set_profile(name)
+    function public.set_profile(name)
         if not can_switch_profile() then
             return
         end
@@ -53,6 +54,15 @@ local function make_profile_switcher(opts)
         self.cfg_mgr.set_profile_name(name)
         self.profile_switcher.ensure_deck()
         h.notify("Loaded profile " .. name)
+    end
+
+    function public.register_set_profile_event()
+        mp.register_script_message(
+            "subs2srs-set-profile",
+            function(name)
+                public.set_profile(name)
+            end
+        )
     end
 
     return public
