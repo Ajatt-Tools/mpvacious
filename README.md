@@ -588,6 +588,17 @@ Specify only the ones you want to be different from the default.
 To cycle profiles, open the advanced menu by pressing <kbd>a</kbd> and then press <kbd>p</kbd>.
 At any time you can see what profile is active in the menu's status bar.
 
+After the first media file has loaded, another mpv script can select a profile by name before exporting a note.
+For example, with the `english` profile listed above:
+
+```lua
+mp.commandv("script-message", "subs2srs-set-profile", "english")
+mp.commandv("script-binding", "mpvacious-export-note")
+```
+
+Use the name from `subs2srs_profiles.conf` without `.conf`. Selecting the active profile does nothing.
+An unknown name shows a warning and leaves the current profile active, so a subsequent export still uses that profile.
+
 ## Contributing
 
 Since Ajatt-Tools is a distributed effort, we **highly welcome new contributors**!
