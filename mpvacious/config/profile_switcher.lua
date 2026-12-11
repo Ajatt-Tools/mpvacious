@@ -27,6 +27,12 @@ local function make_profile_switcher(opts)
         return true
     end
 
+    --- Use the newly loaded deck settings before announcing the active profile.
+    local function finish_profile_switch(active_name)
+        public.ensure_deck()
+        h.notify("Loaded profile " .. active_name)
+    end
+
     ------------------------------------------------------------
     --- Public
 
@@ -41,8 +47,7 @@ local function make_profile_switcher(opts)
     function public.load_next_profile()
         if can_switch_profile() then
             self.cfg_mgr.next_profile()
-            public.ensure_deck()
-            h.notify("Loaded profile " .. self.cfg_mgr.profiles().active)
+            finish_profile_switch(self.cfg_mgr.profiles().active)
         end
     end
 
@@ -56,8 +61,7 @@ local function make_profile_switcher(opts)
             return
         end
         self.cfg_mgr.set_profile_name(name)
-        self.profile_switcher.ensure_deck()
-        h.notify("Loaded profile " .. name)
+        finish_profile_switch(active_name)
     end
 
     function public.register_set_profile_event()
