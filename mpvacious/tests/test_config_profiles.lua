@@ -65,7 +65,6 @@ end
 --- Cycling follows the configured order and wraps to the base profile.
 local function test_cycle_configured_profiles()
     local manager = make_profile_test_manager()
-    h.assert_equals(manager.get_profile_names(), { "subs2srs", "french", "english" })
     for _, expected in ipairs { "french", "english", "subs2srs" } do
         manager.next_profile()
         h.assert_equals(manager.profiles().active, expected)

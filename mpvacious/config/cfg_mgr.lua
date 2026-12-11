@@ -60,6 +60,11 @@ local function make_config_mgr(components)
         msg.info("Read profile list. Defined profiles: " .. self.profiles.profiles)
     end
 
+    --- Return the configured profile names in their listed order.
+    local function get_profile_names()
+        return self.profile_names
+    end
+
     local function read_profile(profile_name)
         options.read_options(self.config, profile_name)
         msg.info("Read config file: " .. profile_name)
@@ -96,16 +101,11 @@ local function make_config_mgr(components)
         end
     end
 
-    --- Return the configured profile names in their listed order.
-    function public.get_profile_names()
-        return self.profile_names
-    end
-
     --- Return the active name on success, or nil and a warning for an unknown name.
     function public.set_profile_name(profile_name)
         public.fail_if_not_ready()
         -- The base profile is always loaded, even when it is omitted from the menu cycle.
-        if profile_name ~= default_profile_filename and not h.contains(public.get_profile_names(), profile_name) then
+        if profile_name ~= default_profile_filename and not h.contains(get_profile_names(), profile_name) then
             return nil, "Unknown profile: " .. tostring(profile_name)
         end
         if profile_name ~= self.profiles.active then
@@ -118,7 +118,7 @@ local function make_config_mgr(components)
     function public.next_profile()
         public.fail_if_not_ready()
         local first, next, new
-        for _, profile in ipairs(public.get_profile_names()) do
+        for _, profile in ipairs(get_profile_names()) do
             if not first then
                 first = profile
             end
