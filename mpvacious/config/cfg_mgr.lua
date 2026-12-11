@@ -23,7 +23,11 @@ local function parse_profile_names(names)
     return profile_names
 end
 
-local function make_config_mgr()
+--- Create a profile manager with optional configuration I/O objects.
+local function make_config_mgr(components)
+    components = components or {}
+    local options = components.options or mpopt
+    local config_files = components.config_files or cfg_utils
     local self = {
         config = nil,
         encoder = nil,
@@ -51,13 +55,13 @@ local function make_config_mgr()
     end
 
     local function read_profile_list()
-        mpopt.read_options(self.profiles, profiles_filename)
+        options.read_options(self.profiles, profiles_filename)
         self.profile_names = parse_profile_names(self.profiles.profiles)
         msg.info("Read profile list. Defined profiles: " .. self.profiles.profiles)
     end
 
     local function read_profile(profile_name)
-        mpopt.read_options(self.config, profile_name)
+        options.read_options(self.config, profile_name)
         msg.info("Read config file: " .. profile_name)
     end
 
@@ -125,7 +129,7 @@ local function make_config_mgr()
 
     function public.init(encoder)
         self.encoder = encoder
-        cfg_utils.create_config_file(default_profile_filename)
+        config_files.create_config_file(default_profile_filename)
         self.config = h.shallow_copy(defaults.get_default())
         self.profiles = h.shallow_copy(defaults.profiles)
 
