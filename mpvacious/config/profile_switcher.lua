@@ -60,7 +60,11 @@ local function make_profile_switcher(opts)
             -- this profile is already active.
             return
         end
-        self.cfg_mgr.set_profile_name(name)
+        local active_name, err = self.cfg_mgr.set_profile_name(name)
+        if err then
+            h.notify(err, "warn", 1)
+            return
+        end
         finish_profile_switch(active_name)
     end
 
