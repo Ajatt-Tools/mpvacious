@@ -8,9 +8,25 @@ Profile switcher
 local h = require("helpers")
 local mp = require("mp")
 
+--- Check the objects and methods used for switching before accepting any commands.
+local function validate_dependencies(cfg_mgr, ankiconnect, mp_api)
+    h.assert_type(cfg_mgr, "table")
+    h.assert_type(cfg_mgr.is_init_done, "function")
+    h.assert_type(cfg_mgr.profiles, "function")
+    h.assert_type(cfg_mgr.query, "function")
+    h.assert_type(cfg_mgr.next_profile, "function")
+    h.assert_type(cfg_mgr.set_profile_name, "function")
+    h.assert_type(ankiconnect, "table")
+    h.assert_type(ankiconnect.create_deck, "function")
+    h.assert_type(mp_api, "table")
+    h.assert_type(mp_api.register_script_message, "function")
+end
+
 --- Create profile commands for the configured Anki client and mpv instance.
 local function make_profile_switcher(opts)
+    h.assert_type(opts, "table")
     local mp_api = opts.mp or mp
+    validate_dependencies(opts.cfg_mgr, opts.ankiconnect, mp_api)
     local self = {
         cfg_mgr = opts.cfg_mgr,
         ankiconnect = opts.ankiconnect,
@@ -55,6 +71,7 @@ local function make_profile_switcher(opts)
 
     --- Return the newly loaded profile name, or nil if no switch took place.
     function public.set_profile(name)
+        h.assert_type(name, "string")
         if not can_switch_profile() then
             return
         end

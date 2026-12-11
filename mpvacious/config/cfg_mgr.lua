@@ -26,8 +26,13 @@ end
 --- Create a profile manager with optional configuration I/O objects.
 local function make_config_mgr(components)
     components = components or {}
+    h.assert_type(components, "table")
     local options = components.options or mpopt
     local config_files = components.config_files or cfg_utils
+    h.assert_type(options, "table")
+    h.assert_type(options.read_options, "function")
+    h.assert_type(config_files, "table")
+    h.assert_type(config_files.create_config_file, "function")
     local self = {
         config = nil,
         encoder = nil,
@@ -106,6 +111,7 @@ local function make_config_mgr(components)
     --- Return the active name on success, or nil and a warning for an unknown name.
     --- Calling this before initialization raises an error.
     function public.set_profile_name(profile_name)
+        h.assert_type(profile_name, "string")
         public.fail_if_not_ready()
         -- The base profile is always loaded, even when it is omitted from the menu cycle.
         if profile_name ~= default_profile_filename and not h.contains(get_profile_names(), profile_name) then
@@ -140,6 +146,8 @@ local function make_config_mgr(components)
 
     --- Load the base settings and active profile, and retain the encoder for subsequent reloads.
     function public.init(encoder)
+        h.assert_type(encoder, "table")
+        h.assert_type(encoder.encoder, "function")
         self.encoder = encoder
         config_files.create_config_file(default_profile_filename)
         self.config = h.shallow_copy(defaults.get_default())
