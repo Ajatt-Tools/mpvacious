@@ -14,6 +14,9 @@ local function make_profile_switcher(opts)
     }
     local public = {}
 
+    ------------------------------------------------------------
+    --- Private
+
     local function can_switch_profile()
         if not self.cfg_mgr.is_init_done() then
             h.notify("Config is not ready yet.")

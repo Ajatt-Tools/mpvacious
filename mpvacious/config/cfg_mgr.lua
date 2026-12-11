@@ -35,6 +35,9 @@ local function make_config_mgr()
     }
     local public = {}
 
+    ------------------------------------------------------------
+    --- Private
+
     local function remember_initial_config()
         if h.is_empty(self.initial_config) then
             self.initial_config = h.shallow_copy(self.config, self.initial_config)
@@ -66,6 +69,9 @@ local function make_config_mgr()
         self.profiles.active = profile_name
         public.reload_from_disk()
     end
+
+    ------------------------------------------------------------
+    --- Public
 
     function public.reload_from_disk()
         --- Loads default config file (subs2srs.conf), then overwrites it with current profile.
