@@ -598,9 +598,9 @@ mp.commandv("script-binding", "mpvacious-export-note")
 ```
 
 Use a name from `subs2srs_profiles.conf` without `.conf`, or use `subs2srs` to return to the base settings.
-You can select `subs2srs` even if it is not listed. Selecting the active profile does nothing.
-An unknown name shows a warning and leaves the current profile active.
-A subsequent export still uses that profile.
+You can select `subs2srs` even if it is not listed. If the requested profile is selectable and already active,
+mpvacious does nothing. Any other unlisted name produces a warning, even if it is the active name.
+The profile stays unchanged, so a subsequent export still uses the same deck and note type.
 
 ## Contributing
 
