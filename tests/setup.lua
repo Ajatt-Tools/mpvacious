@@ -193,6 +193,7 @@ local mp_stub = {
     set_property_native = noop,
     get_script_directory = get_script_directory,
     register_event = noop,
+    register_script_message = noop,
     observe_property = noop,
     unobserve_property = noop,
     add_key_binding = noop,

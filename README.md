@@ -588,6 +588,21 @@ Specify only the ones you want to be different from the default.
 To cycle profiles, open the advanced menu by pressing <kbd>a</kbd> and then press <kbd>p</kbd>.
 At any time you can see what profile is active in the menu's status bar.
 
+After the first media file loads, another mpv script can select a profile by name.
+The example below assumes the `english` profile's destination deck already exists in Anki.
+With `create_deck=yes`, mpvacious requests deck creation but does not wait for Anki before the next command.
+
+```lua
+mp.commandv("script-message", "subs2srs-set-profile", "english")
+mp.commandv("script-binding", "mpvacious-export-note")
+```
+
+Use a name from `subs2srs_profiles.conf` without `.conf`, or use `subs2srs` to return to the base settings.
+You can select `subs2srs` even if it is not listed. If the requested profile is selectable and already active,
+mpvacious does nothing. Any other unlisted name produces a warning, even if it is the active name.
+The profile stays unchanged, so a subsequent export still uses the same deck and note type.
+If you omit the name or pass an empty string, mpvacious shows the command usage and keeps the current profile.
+
 ## Contributing
 
 Since Ajatt-Tools is a distributed effort, we **highly welcome new contributors**!

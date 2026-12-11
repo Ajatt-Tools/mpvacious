@@ -56,6 +56,7 @@ local subtitle = require("subtitles.subtitle")
 local make_release_checker = require("utils.release_checker")
 local make_encoder = require("encoder.encoder")
 local make_filename_factory = require("utils.filename_factory")
+local profile_switcher = require("config.profile_switcher")
 
 local quick_creation_opts = {
     _n_lines = nil,
@@ -144,12 +145,6 @@ local function wrap_selected_for_osd(str)
     return table.concat(wrapped_lines, [[\N]])
 end
 
-local function ensure_deck()
-    if cfg_mgr.query("create_deck") == true then
-        ankiconnect.create_deck(cfg_mgr.query("deck_name"))
-    end
-end
-
 local function switch_to_osd(bindings_switch, osd)
     --- Use osd to print menu bindings contained within the switch.
     if h.is_empty(bindings_switch) or h.is_empty(osd) then
@@ -211,6 +206,10 @@ self.subs_observer = subs_observer
 self.note_exporter = note_exporter
 self.quick_creation_opts = quick_creation_opts
 self.cfg_mgr = cfg_mgr
+self.profile_switcher = profile_switcher.new {
+    cfg_mgr = cfg_mgr,
+    ankiconnect = ankiconnect,
+}
 
 function self.next_hint_page()
     local hint_type_to_menu = {
@@ -229,12 +228,6 @@ end
 function self.subs_menu_open()
     subs_menu:show_latest_subs_reset()
     subs_menu:open()
-end
-
-function self.load_next_profile()
-    cfg_mgr.next_profile()
-    ensure_deck()
-    h.notify("Loaded profile " .. cfg_mgr.profiles().active)
 end
 
 local function open_advanced_menu()
@@ -748,6 +741,13 @@ end
 local main = (function()
     local main_executed = false
 
+    --- Make playback commands available after their services are ready.
+    local function register_playback_commands()
+        global_binds_menu:add_global_bindings()
+        self.profile_switcher.register_set_profile_event(menu)
+        mp.msg.warn("Press 'a' to open the mpvacious menu.")
+    end
+
     --- Initialize the configured playback and Anki services on the first normal file load.
     local function initialize_live_services()
         cfg_mgr.init(encoder)
@@ -755,7 +755,7 @@ local main = (function()
         forvo.init(cfg_mgr)
         encoder.init(cfg_mgr)
         secondary_sid.init(cfg_mgr)
-        ensure_deck()
+        self.profile_switcher.ensure_deck()
         subs_observer.init(menu, cfg_mgr)
         note_exporter.init {
             ankiconnect = ankiconnect,
@@ -766,8 +766,7 @@ local main = (function()
             cfg_mgr = cfg_mgr,
         }
         new_note_checker.init(ankiconnect, menu:with_update { note_exporter.update_notes }, cfg_mgr)
-        global_binds_menu:add_global_bindings()
-        mp.msg.warn("Press 'a' to open the mpvacious menu.")
+        register_playback_commands()
         release_checker.init(cfg_mgr)
 
         -- start timer

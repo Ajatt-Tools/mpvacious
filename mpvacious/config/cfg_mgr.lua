@@ -14,15 +14,38 @@ local cfg_utils = require("config.utils")
 local default_profile_filename = "subs2srs"
 local profiles_filename = "subs2srs_profiles"
 
-local function make_config_mgr()
+--- Return the configured profile names in the order used by the menu.
+local function parse_profile_names(names)
+    local profile_names = {}
+    for name in string.gmatch(names, "[^,]+") do
+        table.insert(profile_names, name)
+    end
+    return profile_names
+end
+
+--- Create a profile manager with optional configuration I/O objects.
+local function make_config_mgr(components)
+    components = components or {}
+    h.assert_type(components, "table")
+    local options = components.options or mpopt
+    local config_files = components.config_files or cfg_utils
+    h.assert_type(options, "table")
+    h.assert_type(options.read_options, "function")
+    h.assert_type(config_files, "table")
+    h.assert_type(config_files.create_config_file, "function")
     local self = {
         config = nil,
         encoder = nil,
         profiles = nil,
         initial_config = {},
         init_done = false,
+        -- read subs2srs_profiles.conf, and keep profile names in a private ordered array
+        profile_names = {},
     }
     local public = {}
+
+    ------------------------------------------------------------
+    --- Private
 
     local function remember_initial_config()
         if h.is_empty(self.initial_config) then
@@ -36,19 +59,36 @@ local function make_config_mgr()
         self.config = h.shallow_copy(self.initial_config, self.config)
     end
 
+    --- Load the active name and remember the configured order for menu cycling.
     local function read_profile_list()
-        mpopt.read_options(self.profiles, profiles_filename)
+        options.read_options(self.profiles, profiles_filename)
+        self.profile_names = parse_profile_names(self.profiles.profiles)
         msg.info("Read profile list. Defined profiles: " .. self.profiles.profiles)
     end
 
+    --- Return the configured profile names in their listed order.
+    local function get_profile_names()
+        return self.profile_names
+    end
+
+    --- Apply the named profile's settings over the current configuration.
     local function read_profile(profile_name)
-        mpopt.read_options(self.config, profile_name)
+        options.read_options(self.config, profile_name)
         msg.info("Read config file: " .. profile_name)
     end
 
     local function read_default_config()
         read_profile(default_profile_filename)
     end
+
+    --- Reload the base settings and the selected profile's overrides.
+    local function set_profile_name(profile_name)
+        self.profiles.active = profile_name
+        public.reload_from_disk()
+    end
+
+    ------------------------------------------------------------
+    --- Public
 
     function public.reload_from_disk()
         --- Loads default config file (subs2srs.conf), then overwrites it with current profile.
@@ -68,9 +108,26 @@ local function make_config_mgr()
         end
     end
 
+    --- Return the active name on success, or nil and a warning for an unknown name.
+    --- Calling this before initialization raises an error.
+    function public.set_profile_name(profile_name)
+        h.assert_type(profile_name, "string")
+        public.fail_if_not_ready()
+        -- The base profile is always loaded, even when it is omitted from the menu cycle.
+        if profile_name ~= default_profile_filename and not h.contains(get_profile_names(), profile_name) then
+            return nil, "Unknown profile: " .. tostring(profile_name)
+        end
+        if profile_name ~= self.profiles.active then
+            set_profile_name(profile_name)
+        end
+        return self.profiles.active, nil
+    end
+
+    --- Cycle through configured profiles in order, wrapping to the first name.
     function public.next_profile()
+        public.fail_if_not_ready()
         local first, next, new
-        for profile in string.gmatch(self.profiles.profiles, "[^,]+") do
+        for _, profile in ipairs(get_profile_names()) do
             if not first then
                 first = profile
             end
@@ -84,13 +141,15 @@ local function make_config_mgr()
         if next == true or not new then
             new = first
         end
-        self.profiles.active = new
-        public.reload_from_disk()
+        set_profile_name(new)
     end
 
+    --- Load the base settings and active profile, and retain the encoder for subsequent reloads.
     function public.init(encoder)
+        h.assert_type(encoder, "table")
+        h.assert_type(encoder.encoder, "function")
         self.encoder = encoder
-        cfg_utils.create_config_file(default_profile_filename)
+        config_files.create_config_file(default_profile_filename)
         self.config = h.shallow_copy(defaults.get_default())
         self.profiles = h.shallow_copy(defaults.profiles)
 

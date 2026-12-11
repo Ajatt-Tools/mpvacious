@@ -28,7 +28,7 @@ function MainMenu:open()
     return Menu.open(self)
 end
 
--- Menu bindings work only when the menu is open.
+--- Return the key bindings that work only while the advanced menu is open.
 function MainMenu:make_key_bindings()
     if h.is_empty(self.subs2srs) then
         error("subs2srs object is not set.")
@@ -38,7 +38,11 @@ function MainMenu:make_key_bindings()
         { key = "i", fn = self:with_update { self.subs2srs.next_hint_page } },
 
         -- change profile
-        { key = "p", fn = self:with_update { self.subs2srs.load_next_profile }, text = "Switch to next profile" },
+        {
+            key = "p",
+            fn = self:with_update { self.subs2srs.profile_switcher.load_next_profile },
+            text = "Switch to next profile",
+        },
 
         -- subs selector
         { key = "v", fn = self:with_update { self.subs2srs.subs_menu_open }, text = "Open subtitle selection menu" },
