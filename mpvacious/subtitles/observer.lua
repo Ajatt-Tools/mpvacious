@@ -296,6 +296,7 @@ local function make_subtitles_observer(components)
     --- Collect up to n_lines primary subtitles with overlapping secondary text and adjusted timings.
     --- If no primary subtitle is visible, return an empty Subtitle even when history contains earlier lines.
     function public.collect_from_all_dialogues(n_lines)
+        h.assert_type(n_lines, "number")
         local current_sub = read_adjusted_subtitle("primary")
         local current_secondary_sub = read_adjusted_subtitle("secondary")
         local _, inserted_idx = private.all_dialogs.insert(current_sub)
