@@ -760,13 +760,12 @@ local main = (function()
         }
         new_note_checker.init(ankiconnect, menu:with_update { note_exporter.update_notes }, cfg_mgr)
         global_binds_menu:add_global_bindings()
+        self.profile_switcher.register_set_profile_event(menu)
         mp.msg.warn("Press 'a' to open the mpvacious menu.")
         release_checker.init(cfg_mgr)
 
         -- start timer
         new_note_checker.start_timer()
-
-        profile_switcher.register_set_profile_event()
     end
 
     return function()

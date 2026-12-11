@@ -8,7 +8,9 @@ Profile switcher
 local h = require("helpers")
 local mp = require("mp")
 
+--- Create profile commands for the configured Anki client and mpv instance.
 local function make_profile_switcher(opts)
+    local mp_api = opts.mp or mp
     local self = {
         cfg_mgr = opts.cfg_mgr,
         ankiconnect = opts.ankiconnect,
@@ -51,7 +53,7 @@ local function make_profile_switcher(opts)
         end
     end
 
-    --- Switch to a configured name, leaving the current deck alone on repeated or rejected requests.
+    --- Return the newly loaded profile name, or nil if no switch took place.
     function public.set_profile(name)
         if not can_switch_profile() then
             return
@@ -66,15 +68,16 @@ local function make_profile_switcher(opts)
             return
         end
         finish_profile_switch(active_name)
+        return active_name
     end
 
-    function public.register_set_profile_event()
-        mp.register_script_message(
-            "subs2srs-set-profile",
-            function(name)
-                public.set_profile(name)
+    --- Register the external command after startup and refresh the menu when its displayed deck changes.
+    function public.register_set_profile_event(menu)
+        mp_api.register_script_message("subs2srs-set-profile", function(name)
+            if public.set_profile(name) then
+                menu:update()
             end
-        )
+        end)
     end
 
     return public
