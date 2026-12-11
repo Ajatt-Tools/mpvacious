@@ -6,15 +6,14 @@ local cfg_mgr = require("config.cfg_mgr")
 local profile_switcher = require("config.profile_switcher")
 
 --- Load three test profiles without reading configuration files or starting an encoder.
-local function make_profile_test_manager()
+local function make_profile_test_manager(names)
     local reads = {}
     local options = {}
     --- Record which files would be read and supply distinct decks for each profile.
     function options.read_options(config, name)
         table.insert(reads, name)
         if name == "subs2srs_profiles" then
-            config.profiles = "subs2srs,french,english"
-            config.active = "subs2srs"
+            config.profiles = names or "subs2srs,french,english"
         else
             config.deck_name = name
             config.create_deck = name == "english"
@@ -40,6 +39,27 @@ local function test_named_profile_selection()
     h.assert_equals(err, "Unknown profile: missing")
     h.assert_equals(manager.profiles().active, "english")
     h.assert_equals(reads, { "subs2srs_profiles", "subs2srs", "subs2srs", "english" })
+end
+
+--- The base profile is always selectable, but only listed names participate in cycling.
+local function test_select_unlisted_base_profile()
+    local manager, reads = make_profile_test_manager("english,french")
+    local base = "subs2srs"
+    local name, err = manager.set_profile_name(base)
+    h.assert_equals({ name, err }, { base })
+    h.assert_equals(reads, { "subs2srs_profiles", base })
+    manager.next_profile()
+    h.assert_equals(manager.profiles().active, "english")
+    h.assert_equals(manager.query("create_deck"), true)
+    name, err = manager.set_profile_name(base)
+    h.assert_equals({ name, err }, { base })
+    h.assert_equals(manager.query("deck_name"), base)
+    h.assert_equals(manager.query("create_deck"), false)
+    h.assert_equals(reads, { "subs2srs_profiles", base, base, "english", base })
+    for _, expected in ipairs { "english", "french", "english" } do
+        manager.next_profile()
+        h.assert_equals(manager.profiles().active, expected)
+    end
 end
 
 --- Cycling follows the configured order and wraps to the base profile.
@@ -97,12 +117,33 @@ local function test_profile_switch_before_init()
     switcher.load_next_profile()
 end
 
+--- Only successful external switches redraw the menu, using the newly loaded profile and deck.
+local function test_profile_message_refreshes_menu()
+    local manager = make_profile_test_manager()
+    local messages, headers = {}, {}
+    local mp_api = { register_script_message = function(name, handler) messages[name] = handler end }
+    local menu = {
+        update = function() table.insert(headers, { manager.profiles().active, manager.query("deck_name") }) end,
+    }
+    local switcher = profile_switcher.new { cfg_mgr = manager, ankiconnect = { create_deck = h.noop }, mp = mp_api }
+    h.assert_equals(messages, {})
+    switcher.register_set_profile_event(menu)
+    local select_profile = messages["subs2srs-set-profile"]
+    select_profile("english")
+    select_profile("english")
+    select_profile("missing")
+    select_profile("french")
+    h.assert_equals(headers, { { "english", "english" }, { "french", "french" } })
+end
+
 --- Exercise named selection and cycling through the configuration manager.
 local function run_tests()
     test_named_profile_selection()
+    test_select_unlisted_base_profile()
     test_cycle_configured_profiles()
     test_profile_switch_commands()
     test_profile_switch_before_init()
+    test_profile_message_refreshes_menu()
 end
 
 return { run_tests = run_tests }
