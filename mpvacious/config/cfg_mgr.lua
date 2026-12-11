@@ -103,10 +103,12 @@ local function make_config_mgr(components)
     function public.set_profile_name(profile_name)
         public.fail_if_not_ready()
         if not h.contains(public.get_profile_names(), profile_name) then
-            h.notify("Unknown profile: " .. tostring(profile_name), "warn", 1)
-            return
+            return nil, "Unknown profile: " .. tostring(profile_name)
         end
-        set_profile_name(profile_name)
+        if profile_name ~= self.profiles.active then
+            set_profile_name(profile_name)
+        end
+        return self.profiles.active, nil
     end
 
     function public.next_profile()
