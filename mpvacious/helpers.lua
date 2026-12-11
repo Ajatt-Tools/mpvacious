@@ -631,6 +631,15 @@ local function default_less_than(first, second)
     return first < second
 end
 
+--- Resolve the list's strict ordering even when an empty list needs no comparisons.
+local function sorted_list_order(less_than)
+    if less_than == nil then
+        return default_less_than
+    end
+    this.assert_type(less_than, "function")
+    return less_than
+end
+
 --- Append the unmerged tail of a sorted list in its original order.
 local function append_remaining(result, list, first_index)
     for index = first_index, #list do
@@ -761,15 +770,6 @@ local function partition_point(list, predicate)
         end
     end
     return low
-end
-
---- Resolve the list's strict ordering even when an empty list needs no comparisons.
-local function sorted_list_order(less_than)
-    if less_than == nil then
-        return default_less_than
-    end
-    this.assert_type(less_than, "function")
-    return less_than
 end
 
 --- In a list sorted by less_than (default: <), return the first index not before value, or one past the end.
