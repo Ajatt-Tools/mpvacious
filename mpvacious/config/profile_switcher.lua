@@ -58,13 +58,14 @@ local function make_profile_switcher(opts)
         if not can_switch_profile() then
             return
         end
-        if name == self.cfg_mgr.profiles().active then
-            -- this profile is already active.
-            return
-        end
+        local previous_name = self.cfg_mgr.profiles().active
         local active_name, err = self.cfg_mgr.set_profile_name(name)
         if err then
             h.notify(err, "warn", 1)
+            return
+        end
+        -- Only a valid request for the already active profile is silent.
+        if active_name == previous_name then
             return
         end
         finish_profile_switch(active_name)
