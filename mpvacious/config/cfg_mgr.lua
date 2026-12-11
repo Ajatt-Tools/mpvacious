@@ -101,7 +101,7 @@ local function make_config_mgr(components)
     end
 
     function public.set_profile_name(profile_name)
-        if not h.contains(self.cfg_mgr.get_profile_names(), profile_name) then
+        if not h.contains(public.get_profile_names(), profile_name) then
             h.notify("Unknown profile: " .. tostring(profile_name), "warn", 1)
             return
         end
@@ -110,7 +110,7 @@ local function make_config_mgr(components)
 
     function public.next_profile()
         local first, next, new
-        for profile in public.get_profile_names() do
+        for _, profile in ipairs(public.get_profile_names()) do
             if not first then
                 first = profile
             end
