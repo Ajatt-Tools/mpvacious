@@ -596,7 +596,8 @@ mp.commandv("script-message", "subs2srs-set-profile", "english")
 mp.commandv("script-binding", "mpvacious-export-note")
 ```
 
-Use the name from `subs2srs_profiles.conf` without `.conf`. Selecting the active profile does nothing.
+Use a name from `subs2srs_profiles.conf` without `.conf`, or use `subs2srs` to return to the base settings.
+You can select `subs2srs` even if it is not listed. Selecting the active profile does nothing.
 An unknown name shows a warning and leaves the current profile active, so a subsequent export still uses that profile.
 
 ## Contributing

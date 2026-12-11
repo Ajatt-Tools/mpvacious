@@ -104,7 +104,8 @@ local function make_config_mgr(components)
     --- Return the active name on success, or nil and a warning for an unknown name.
     function public.set_profile_name(profile_name)
         public.fail_if_not_ready()
-        if not h.contains(public.get_profile_names(), profile_name) then
+        -- The base profile is always loaded, even when it is omitted from the menu cycle.
+        if profile_name ~= default_profile_filename and not h.contains(public.get_profile_names(), profile_name) then
             return nil, "Unknown profile: " .. tostring(profile_name)
         end
         if profile_name ~= self.profiles.active then
