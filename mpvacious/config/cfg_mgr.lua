@@ -54,6 +54,7 @@ local function make_config_mgr(components)
         self.config = h.shallow_copy(self.initial_config, self.config)
     end
 
+    --- Load the active name and remember the configured order for menu cycling.
     local function read_profile_list()
         options.read_options(self.profiles, profiles_filename)
         self.profile_names = parse_profile_names(self.profiles.profiles)
@@ -65,6 +66,7 @@ local function make_config_mgr(components)
         return self.profile_names
     end
 
+    --- Apply the named profile's settings over the current configuration.
     local function read_profile(profile_name)
         options.read_options(self.config, profile_name)
         msg.info("Read config file: " .. profile_name)
@@ -102,6 +104,7 @@ local function make_config_mgr(components)
     end
 
     --- Return the active name on success, or nil and a warning for an unknown name.
+    --- Calling this before initialization raises an error.
     function public.set_profile_name(profile_name)
         public.fail_if_not_ready()
         -- The base profile is always loaded, even when it is omitted from the menu cycle.
@@ -135,6 +138,7 @@ local function make_config_mgr(components)
         set_profile_name(new)
     end
 
+    --- Load the base settings and active profile, and retain the encoder for subsequent reloads.
     function public.init(encoder)
         self.encoder = encoder
         config_files.create_config_file(default_profile_filename)

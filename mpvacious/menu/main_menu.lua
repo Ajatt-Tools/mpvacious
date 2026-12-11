@@ -28,7 +28,7 @@ function MainMenu:open()
     return Menu.open(self)
 end
 
--- Menu bindings work only when the menu is open.
+--- Return the key bindings that work only while the advanced menu is open.
 function MainMenu:make_key_bindings()
     if h.is_empty(self.subs2srs) then
         error("subs2srs object is not set.")

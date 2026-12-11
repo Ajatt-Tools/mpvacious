@@ -73,6 +73,7 @@ local function make_profile_switcher(opts)
     end
 
     --- Register the external command after startup and refresh the menu when its displayed deck changes.
+    --- https://mpv.io/manual/stable/#lua-scripting
     function public.register_set_profile_event(menu)
         mp_api.register_script_message("subs2srs-set-profile", function(name)
             if public.set_profile(name) then
