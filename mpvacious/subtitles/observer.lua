@@ -53,6 +53,7 @@ local function external_command_args(cur_lines, autoclip_custom_args)
 end
 
 --- Read the visible subtitle only if the track has no recorded text.
+--- Return nil if that fallback property is unavailable.
 local function recorded_or_visible_text(dialogs, mp_api, property)
     local text = dialogs.get_text()
     if h.is_empty(text) then

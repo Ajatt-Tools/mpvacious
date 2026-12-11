@@ -250,6 +250,8 @@ local function quick_menu_card_open()
     quick_menu_card:open()
 end
 
+--- Merge primary and secondary subtitle history for the selection menu.
+--- Highlight the last line that started before the playback position, or the first row if none did.
 local function make_latest_subtitle_list()
     local primary_subs, secondary_subs = subs_observer.all_subs_until_now()
     local all_subs = h.join_two_sorted_lists(primary_subs, secondary_subs)
