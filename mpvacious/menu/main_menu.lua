@@ -38,7 +38,11 @@ function MainMenu:make_key_bindings()
         { key = "i", fn = self:with_update { self.subs2srs.next_hint_page } },
 
         -- change profile
-        { key = "p", fn = self:with_update { self.subs2srs.load_next_profile }, text = "Switch to next profile" },
+        {
+            key = "p",
+            fn = self:with_update { self.subs2srs.profile_switcher.load_next_profile },
+            text = "Switch to next profile",
+        },
 
         -- subs selector
         { key = "v", fn = self:with_update { self.subs2srs.subs_menu_open }, text = "Open subtitle selection menu" },

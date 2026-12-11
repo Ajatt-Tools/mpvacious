@@ -145,12 +145,6 @@ local function wrap_selected_for_osd(str)
     return table.concat(wrapped_lines, [[\N]])
 end
 
-local function ensure_deck()
-    if cfg_mgr.query("create_deck") == true then
-        ankiconnect.create_deck(cfg_mgr.query("deck_name"))
-    end
-end
-
 local function switch_to_osd(bindings_switch, osd)
     --- Use osd to print menu bindings contained within the switch.
     if h.is_empty(bindings_switch) or h.is_empty(osd) then
@@ -236,12 +230,6 @@ function self.subs_menu_open()
     subs_menu:open()
 end
 
-function self.load_next_profile()
-    cfg_mgr.next_profile()
-    ensure_deck()
-    h.notify("Loaded profile " .. cfg_mgr.profiles().active)
-end
-
 function self.set_profile(name)
     local in_list = false
     for profile in cfg_mgr.iter_profiles() do
@@ -259,7 +247,7 @@ function self.set_profile(name)
     end
     cfg_mgr.profiles().active = name
     cfg_mgr.reload_from_disk()
-    ensure_deck()
+    self.profile_switcher.ensure_deck()
     h.notify("Loaded profile " .. name)
 end
 
@@ -785,7 +773,7 @@ local main = (function()
         forvo.init(cfg_mgr)
         encoder.init(cfg_mgr)
         secondary_sid.init(cfg_mgr)
-        ensure_deck()
+        self.profile_switcher.ensure_deck()
         subs_observer.init(menu, cfg_mgr)
         note_exporter.init {
             ankiconnect = ankiconnect,

@@ -14,6 +14,31 @@ local function make_profile_switcher(opts)
     }
     local public = {}
 
+    local function can_switch_profile()
+        if not self.cfg_mgr.is_init_done() then
+            h.notify("Config is not ready yet.")
+            return false
+        end
+        return true
+    end
+
+    ------------------------------------------------------------
+    --- Public
+
+    function public.ensure_deck()
+        if self.cfg_mgr.query("create_deck") == true then
+            self.ankiconnect.create_deck(self.cfg_mgr.query("deck_name"))
+        end
+    end
+
+    function public.load_next_profile()
+        if can_switch_profile() then
+            self.cfg_mgr.next_profile()
+            public.ensure_deck()
+            h.notify("Loaded profile " .. self.cfg_mgr.profiles().active)
+        end
+    end
+
     return public
 end
 
